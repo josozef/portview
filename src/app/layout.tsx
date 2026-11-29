@@ -13,7 +13,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: { default: "PortView", template: "%s · PortView" },
+  metadataBase: new URL("https://portsniper.com"),
+  title: { default: "PortSniper", template: "%s · PortSniper" },
   description: "Track your investment portfolio.",
 };
 

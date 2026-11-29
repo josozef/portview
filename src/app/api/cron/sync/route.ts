@@ -11,7 +11,7 @@ export const maxDuration = 300;
 /** Nightly job (vercel.json cron): sync every active connection, then market data. */
 export async function GET(request: NextRequest) {
   const secret = process.env.CRON_SECRET;
-  if (!secret || !isAdminConfigured() || !process.env.PORTVIEW_ENCRYPTION_KEY) {
+  if (!secret || !isAdminConfigured() || !process.env.PORTSNIPER_ENCRYPTION_KEY) {
     return NextResponse.json({ error: "Not configured" }, { status: 503 });
   }
   if (request.headers.get("authorization") !== `Bearer ${secret}`) {

@@ -23,7 +23,7 @@ export default function SignInPage({ searchParams }: { searchParams: Promise<{ e
     <main className="flex min-h-screen items-center justify-center p-4">
       <Card className="w-full max-w-sm">
         <CardHeader>
-          <CardTitle>Sign in to PortView</CardTitle>
+          <CardTitle>Sign in to PortSniper</CardTitle>
           <CardDescription>Use the Google account you were invited with.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">

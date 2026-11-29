@@ -1,37 +1,27 @@
-# PortView
+# PortSniper
 
-A personal investment portfolio tracker built with Next.js (App Router), TypeScript, Tailwind CSS, shadcn/ui and Supabase, deployed on Vercel.
+A personal investment portfolio tracker at https://portsniper.com. It imports current positions and daily balances from brokerages through SnapTrade, tracks deposits and withdrawals, and shows time-weighted returns against benchmarks. Built with Next.js (App Router), TypeScript, Tailwind CSS, shadcn/ui and Supabase, deployed on Vercel.
 
 ## Getting started
 
 ```bash
 npm install
-cp .env.example .env.local   # fill in your Supabase URL and publishable key
+cp .env.example .env.local   # fill in the keys (see docs/setup.md)
 npm run dev
 ```
 
-Open http://localhost:3000. Without Supabase env vars the app runs on sample data.
+Open http://localhost:3000. Without Supabase env vars the app renders with a setup notice and no data.
 
-## Database setup (Supabase)
+## Setup
 
-1. Create a free project at https://supabase.com/dashboard.
-2. Apply the schema: open **SQL Editor**, paste `supabase/migrations/20261128000000_initial_schema.sql`, and run it.
-   (Or with the Supabase CLI: `npx supabase link --project-ref <ref>` then `npx supabase db push`.)
-3. Copy the project URL and publishable key from **Project Settings → API** into `.env.local`.
-4. Optional: regenerate types with `npx supabase gen types typescript --project-id <ref> > src/types/database.ts`.
-
-## Deploying to Vercel
-
-1. Import `josozef/portview` in Vercel (framework preset: Next.js, no overrides needed).
-2. Add `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` under **Settings → Environment Variables** for Production, Preview and Development.
-   Alternatively, add Supabase from the Vercel Marketplace, which provisions the project and sets env vars for you.
-3. Redeploy after adding env vars.
+One-time setup (domain, Supabase, Google sign-in, allowlist, secrets, market data, SnapTrade) is in [docs/setup.md](docs/setup.md).
 
 ## Scripts
 
 | Command | What it does |
 | --- | --- |
 | `npm run dev` | Start the dev server |
-| `npm run build` | Production build |
+| `npm run build` | Production build (also type-checks) |
 | `npm run start` | Serve the production build |
 | `npm run lint` | Run ESLint |
+| `npm test` | Run the Vitest suite |

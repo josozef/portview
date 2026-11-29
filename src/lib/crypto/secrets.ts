@@ -27,8 +27,8 @@ export function decryptSecret(token: string, keyB64: string): string {
 }
 
 export function getEncryptionKey(): string {
-  const key = process.env.PORTVIEW_ENCRYPTION_KEY;
-  if (!key) throw new Error("PORTVIEW_ENCRYPTION_KEY is not set.");
+  const key = process.env.PORTSNIPER_ENCRYPTION_KEY;
+  if (!key) throw new Error("PORTSNIPER_ENCRYPTION_KEY is not set.");
   keyBytes(key);
   return key;
 }
