@@ -51,6 +51,8 @@ export interface PortfolioProvider {
   getTransactions(externalAccountId: string, startDate: string): Promise<ProviderTransaction[]>;
   /** Estimated daily values; null when the provider's history add-on is disabled. */
   getValueHistory(externalAccountId: string): Promise<ValuePoint[] | null>;
+  /** Provider-side ids of broken connections, for the reconnect flow. */
+  listDisabledConnectionIds(): Promise<string[]>;
   getConnectUrl(opts: { reconnectConnectionId?: string; returnUrl: string }): Promise<string>;
   /** Throws when the credentials don't work. */
   check(): Promise<void>;

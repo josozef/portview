@@ -43,6 +43,9 @@ function fakeProvider(opts: {
     async getValueHistory() {
       return opts.history === undefined ? null : opts.history;
     },
+    async listDisabledConnectionIds() {
+      return [];
+    },
     async getConnectUrl() {
       return "https://example.com";
     },

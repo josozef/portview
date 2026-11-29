@@ -75,6 +75,11 @@ export function createSnapTradeProvider(creds: { clientId: string; consumerKey: 
       }
     },
 
+    async listDisabledConnectionIds() {
+      const res = await client.connections.listBrokerageAuthorizations();
+      return (res.data ?? []).filter((c) => c.disabled && c.id).map((c) => c.id as string);
+    },
+
     async getConnectUrl({ reconnectConnectionId, returnUrl }) {
       const res = await client.authentication.loginSnapTradeUser({
         connectionType: "read",
