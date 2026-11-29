@@ -1,0 +1,87 @@
+import type { AccountType, ConnectionStatus, FlowKind, FlowStatus, PositionKind, SnapshotSource } from "@/types/database";
+
+export type SnapshotInput = {
+  accountId: string;
+  asOfDate: string;
+  totalValue: number;
+  cashValue: number | null;
+  source: SnapshotSource;
+  isEstimated: boolean;
+  isRebaseline: boolean;
+};
+
+export type PositionInput = {
+  symbol: string;
+  description: string | null;
+  kind: PositionKind;
+  units: number;
+  price: number | null;
+  multiplier: number;
+  marketValue: number | null;
+  costBasisTotal: number | null;
+  currency: string;
+  underlyingSymbol: string | null;
+  optionType: "call" | "put" | null;
+  strike: number | null;
+  expirationDate: string | null;
+  raw: unknown;
+};
+
+export type FlowInput = {
+  accountId: string;
+  flowDate: string;
+  amount: number | null;
+  kind: FlowKind;
+  status: FlowStatus;
+  externalTxnId: string;
+  description: string | null;
+  raw: unknown;
+};
+
+export type SyncRunInput = {
+  connectionId: string;
+  startedAt: string;
+  finishedAt: string;
+  status: "ok" | "error";
+  accountsSynced: number;
+  error: string | null;
+};
+
+export type AccountUpsert = {
+  userId: string;
+  connectionId: string;
+  externalId: string;
+  institution: string | null;
+  displayName: string;
+  accountType: AccountType;
+};
+
+export interface SyncStore {
+  /** Insert or refresh a synced account; user edits (name, group, toggles) are kept. Returns its id. */
+  upsertAccount(input: AccountUpsert): Promise<string>;
+  /** Insert or replace the snapshot for (accountId, asOfDate). */
+  upsertSnapshot(s: SnapshotInput): Promise<void>;
+  /** Insert snapshots whose (accountId, asOfDate) doesn't exist yet; never overwrites. */
+  insertSnapshotsIfAbsent(rows: SnapshotInput[]): Promise<void>;
+  replacePositions(accountId: string, rows: PositionInput[]): Promise<void>;
+  /** Insert flows; an existing (accountId, externalTxnId) is left untouched so reviews survive re-syncs. */
+  insertFlowsIfAbsent(rows: FlowInput[]): Promise<void>;
+  hasSnapshotWithSource(accountId: string, source: SnapshotInput["source"]): Promise<boolean>;
+  lastSyncedAt(connectionId: string): Promise<string | null>;
+  setConnectionStatus(id: string, status: ConnectionStatus, error: string | null, syncedAt?: string): Promise<void>;
+  recordRun(run: SyncRunInput): Promise<void>;
+  /** Manual account whose linked_account_id is this account, if any. */
+  findLinkedManualAccount(accountId: string): Promise<string | null>;
+  /** Futures-sweep flows stored for an account (internal flows not prefixed "mirror:"). */
+  listFuturesSweepFlows(accountId: string): Promise<FlowInput[]>;
+}
+
+export type SyncResult = {
+  connectionId: string;
+  ok: boolean;
+  accountsSynced: number;
+  error?: string;
+  notes: string[];
+  /** false when the value-history add-on is off (backfill only). */
+  historyAvailable?: boolean;
+};
