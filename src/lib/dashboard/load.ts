@@ -1,0 +1,152 @@
+import "server-only";
+
+import { allocate, type AllocationRow } from "@/lib/allocation/buckets";
+import { countFlowsNeedingReview } from "@/lib/data/flows";
+import { includedTotal, loadAccounts, loadLatestSnapshots } from "@/lib/data/queries";
+import { addDays, etToday } from "@/lib/dates";
+import { BENCHMARK_SYMBOLS, BENCHMARKS, benchmarkReturn, type PricePoint } from "@/lib/market/benchmarks";
+import { buildDailySeries, type DailyPoint } from "@/lib/performance/series";
+import type { createClient } from "@/lib/supabase/server";
+import type { PositionKind, Tables } from "@/types/database";
+
+import { periodReturns, type DashboardReturns, type PeriodReturn } from "./compute";
+
+type Supabase = Awaited<ReturnType<typeof createClient>>;
+
+const PAGE = 1000;
+
+/** Supabase caps a select at 1,000 rows; read every page. */
+async function selectAll<T>(query: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> {
+  const rows: T[] = [];
+  for (let from = 0; ; from += PAGE) {
+    const { data, error } = await query(from, from + PAGE - 1);
+    if (error) throw new Error(error.message);
+    rows.push(...(data ?? []));
+    if (!data || data.length < PAGE) return rows;
+  }
+}
+
+export type BenchmarkColumn = { id: string; label: string; ytd: number | null; sinceStart: number | null };
+
+export type DashboardData = {
+  groups: string[];
+  accountCount: number;
+  points: DailyPoint[];
+  returns: DashboardReturns;
+  benchmarks: BenchmarkColumn[];
+  allocation: AllocationRow[];
+  totalValue: number;
+  connectionErrors: string[];
+  flowsNeedingReview: number;
+  unpricedFlows: number;
+  today: string;
+};
+
+export async function loadDashboard(supabase: Supabase, group: string | null): Promise<DashboardData> {
+  const today = etToday(new Date());
+  const allAccounts = await loadAccounts(supabase);
+  const groups = [...new Set(allAccounts.map((a) => a.group_name).filter((g): g is string => !!g))].sort();
+  const accounts = group ? allAccounts.filter((a) => a.group_name === group) : allAccounts;
+  const ids = accounts.map((a) => a.id);
+  const includedIds = accounts.filter((a) => a.include_in_totals).map((a) => a.id);
+
+  const [snapshots, flows, positions, latest, connections, flowsNeedingReview] = await Promise.all([
+    ids.length
+      ? selectAll<Tables<"account_snapshots">>((from, to) =>
+          supabase.from("account_snapshots").select("*").in("account_id", ids).order("as_of_date").order("account_id").range(from, to),
+        )
+      : [],
+    ids.length
+      ? selectAll<Tables<"cash_flows">>((from, to) =>
+          supabase.from("cash_flows").select("*").in("account_id", ids).order("flow_date").order("id").range(from, to),
+        )
+      : [],
+    includedIds.length
+      ? selectAll<Tables<"positions">>((from, to) => supabase.from("positions").select("*").in("account_id", includedIds).order("id").range(from, to))
+      : [],
+    loadLatestSnapshots(supabase, ids),
+    supabase.from("provider_connections_public").select("status, last_error"),
+    countFlowsNeedingReview(supabase),
+  ]);
+  if (connections.error) throw new Error(connections.error.message);
+
+  const points = buildDailySeries({
+    accounts: accounts.map((a) => ({ id: a.id, source: a.source, includeInTotals: a.include_in_totals })),
+    snapshots: snapshots.map((s) => ({
+      accountId: s.account_id,
+      date: s.as_of_date,
+      totalValue: Number(s.total_value),
+      isEstimated: s.is_estimated,
+      isRebaseline: s.is_rebaseline,
+    })),
+    flows: flows.map((f) => ({
+      accountId: f.account_id,
+      date: f.flow_date,
+      amount: f.amount === null ? null : Number(f.amount),
+      kind: f.kind,
+      status: f.status,
+      externalTxnId: f.external_txn_id,
+    })),
+    start: "0000-01-01",
+    end: today,
+  });
+  const returns = periodReturns(points, today);
+
+  const prices: Record<string, PricePoint[]> = {};
+  const startDate = returns.sinceStart?.start;
+  if (startDate) {
+    const rows = await selectAll<Tables<"benchmark_prices">>((from, to) =>
+      supabase
+        .from("benchmark_prices")
+        .select("*")
+        .in("symbol", BENCHMARK_SYMBOLS)
+        .gte("price_date", addDays(startDate, -7))
+        .order("price_date")
+        .order("symbol")
+        .range(from, to),
+    );
+    for (const r of rows) (prices[r.symbol] ??= []).push({ date: r.price_date, close: Number(r.adj_close) });
+  }
+  const over = (p: PeriodReturn | null, id: string) => {
+    if (!p) return null;
+    const b = BENCHMARKS.find((x) => x.id === id)!;
+    return benchmarkReturn(b, prices, p.start, p.end);
+  };
+  const benchmarks = BENCHMARKS.map((b) => ({ id: b.id, label: b.label, ytd: over(returns.ytd, b.id), sinceStart: over(returns.sinceStart, b.id) }));
+
+  // Allocation over the included accounts' latest values.
+  const included = accounts.filter((a) => a.include_in_totals);
+  const totalValue = includedTotal(accounts, latest);
+  const cashByAccount = new Map<string, number>();
+  const allocationPositions: { kind: PositionKind; description: string | null; market_value: number | null }[] = positions.map((p) => ({
+    kind: p.kind,
+    description: p.description,
+    market_value: p.market_value === null ? null : Number(p.market_value),
+  }));
+  for (const a of included) {
+    const snap = latest.get(a.id);
+    if (!snap) continue;
+    if (a.source === "manual") {
+      // Manual accounts carry a value but no positions.
+      allocationPositions.push({ kind: a.account_type === "futures" ? "future" : "other", description: null, market_value: Number(snap.total_value) });
+    } else {
+      cashByAccount.set(a.id, Number(snap.cash_value ?? 0));
+    }
+  }
+
+  const includedSet = new Set(includedIds);
+  return {
+    groups,
+    accountCount: accounts.length,
+    points,
+    returns,
+    benchmarks,
+    allocation: allocate(allocationPositions, cashByAccount, totalValue),
+    totalValue,
+    connectionErrors: (connections.data ?? []).filter((c) => c.status === "error").map((c) => c.last_error ?? "Sync failed"),
+    flowsNeedingReview,
+    unpricedFlows: flows.filter((f) => f.amount === null && f.status !== "ignored" && includedSet.has(f.account_id)).length,
+    today,
+  };
+}
+
