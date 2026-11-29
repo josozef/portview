@@ -39,7 +39,7 @@ Generate and add to Vercel (and `.env.local`):
 - `TIINGO_API_KEY`: free account at https://www.tiingo.com → API token.
 - `FRED_API_KEY`: free key at https://fred.stlouisfed.org/docs/api/api_key.html.
 
-Then backfill once: `npx tsx scripts/backfill-market-data.ts` (with the env vars above set).
+Then backfill once: `npx tsx --env-file=.env.local scripts/backfill-market-data.ts`. After that the nightly job keeps it current.
 
 ## 6. SnapTrade
 
