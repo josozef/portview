@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
@@ -28,6 +29,7 @@ async function Holdings({ searchParams }: { searchParams: Promise<{ view?: strin
     loadLatestSnapshots(supabase, accounts.map((a) => a.id)),
   ]);
   const total = includedTotal(accounts, latest);
+  await connection(); // request time, not prerender: the date below must be today's
   const rows = buildHoldingRows(positions ?? [], accounts, total, etToday(new Date()))
     .sort((a, b) => Math.abs(b.marketValue ?? 0) - Math.abs(a.marketValue ?? 0));
 

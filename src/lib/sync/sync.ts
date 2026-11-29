@@ -87,13 +87,19 @@ export async function syncConnection(args: {
         notes.push(`${account.displayName}: net value ${account.netValue.toFixed(2)} differs from cash + positions ${computed.toFixed(2)}`);
       }
 
-      // Estimated history for dates before this sync's date.
+      // Estimated history for dates before the account's first real value. Asked for at
+      // link time and on every later sync until some arrives: an account linked before
+      // the key was saved never sees the link redirect, and new connections can return
+      // an empty history for a while. An empty history counts as unavailable.
       let historyRows: SnapshotInput[] = [];
-      if (backfill) {
+      let firstSync: string | null = null;
+      if (backfill || !(await store.hasSnapshotWithSource(accountId, "backfill"))) {
         const history = await provider.getValueHistory(account.externalId);
-        historyAvailable = (historyAvailable ?? false) || history !== null;
+        historyAvailable = (historyAvailable ?? false) || (history?.length ?? 0) > 0;
+        firstSync = await store.earliestSnapshotDate(accountId, "sync");
+        const cutoff = firstSync && firstSync < asOfDate ? firstSync : asOfDate;
         historyRows = (history ?? [])
-          .filter((h) => h.date < asOfDate && !isWeekend(h.date))
+          .filter((h) => h.date < cutoff && !isWeekend(h.date))
           .map((h) => ({
             accountId, asOfDate: h.date, totalValue: h.totalValue, cashValue: null,
             source: "backfill", isEstimated: true, isRebaseline: false,
@@ -107,7 +113,11 @@ export async function syncConnection(args: {
         ?? (lastSynced ? addDays(lastSynced.slice(0, 10), -OVERLAP_DAYS) : addDays(asOfDate, -DEFAULT_LOOKBACK_DAYS));
       const transactions = await provider.getTransactions(account.externalId, since);
 
-      if (historyRows.length) await store.insertSnapshotsIfAbsent(historyRows);
+      if (historyRows.length) {
+        await store.insertSnapshotsIfAbsent(historyRows);
+        // History arrived after real values: the first real value is where estimates end.
+        if (firstSync && firstSync < asOfDate) await store.markRebaseline(accountId, firstSync);
+      }
       const hasBackfill = historyRows.length > 0 || (await store.hasSnapshotWithSource(accountId, "backfill"));
       // Only a sync row from an earlier date ends the rebaseline; re-running the same
       // market date (evening link + morning cron, "Sync now") keeps the flag.

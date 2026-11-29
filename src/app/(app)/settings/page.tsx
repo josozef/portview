@@ -1,3 +1,4 @@
+import { connection as requestTime } from "next/server";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
@@ -44,6 +45,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Search>
     loadLatestSnapshots(supabase, manualIds),
     manualIds.length ? supabase.from("positions").select("*").in("account_id", manualIds).order("symbol") : Promise.resolve({ data: [] }),
   ]);
+  await requestTime(); // request time, not prerender: the date below must be today's
   const defaultDate = marketDate(new Date());
   const brokerageAccounts = (accounts ?? []).filter((a) => a.source === "snaptrade").map((a) => ({ id: a.id, display_name: a.display_name }));
   const nameOf = new Map((accounts ?? []).map((a) => [a.id, a.display_name]));

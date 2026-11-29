@@ -151,6 +151,38 @@ describe("syncConnection", () => {
     expect(store.positions.get("acct-e1")).toBeUndefined();
   });
 
+  it("an empty value history counts as unavailable", async () => {
+    const store = new FakeStore();
+    const result = await syncConnection({ store, provider: fakeProvider({ history: [] }), connection: conn, now: NOW, backfill: true });
+    expect(result.historyAvailable).toBe(false);
+  });
+
+  it("a later sync fills in history that wasn't ready at link time and flags the first sync row", async () => {
+    const store = new FakeStore();
+    await syncConnection({ store, provider: fakeProvider({ history: [] }), connection: conn, now: NOW, backfill: true });
+    expect(store.snapshotsFor("acct-e1").at(-1)).toMatchObject({ asOfDate: "2026-11-30", isRebaseline: false });
+    // Next nightly sync (no backfill requested): history is ready now.
+    const history = [{ date: "2026-11-27", totalValue: 10_900 }, { date: "2026-11-30", totalValue: 11_000 }];
+    await syncConnection({ store, provider: fakeProvider({ history }), connection: conn, now: new Date("2026-12-02T10:30:00Z"), backfill: false });
+    const snaps = store.snapshotsFor("acct-e1");
+    expect(snaps.map((s) => [s.asOfDate, s.source, s.isRebaseline])).toEqual([
+      ["2026-11-27", "backfill", false],
+      ["2026-11-30", "sync", true],
+      ["2026-12-01", "sync", false],
+    ]);
+  });
+
+  it("does not ask for history again once an account has it", async () => {
+    const store = new FakeStore();
+    const history = [{ date: "2026-11-27", totalValue: 10_900 }];
+    await syncConnection({ store, provider: fakeProvider({ history }), connection: conn, now: NOW, backfill: true });
+    let calls = 0;
+    const provider = fakeProvider({});
+    provider.getValueHistory = async () => (calls++, null);
+    await syncConnection({ store, provider, connection: conn, now: new Date("2026-12-02T10:30:00Z"), backfill: false });
+    expect(calls).toBe(0);
+  });
+
   it("reports when value history is unavailable", async () => {
     const store = new FakeStore();
     const result = await syncConnection({ store, provider: fakeProvider({ history: null }), connection: conn, now: NOW, backfill: true });

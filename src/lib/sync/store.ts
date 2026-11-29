@@ -107,6 +107,18 @@ export function createSupabaseSyncStore(db: AdminClient): SyncStore {
       return (res.count ?? 0) > 0;
     },
 
+    async earliestSnapshotDate(accountId, source) {
+      const row = check(
+        await db.from("account_snapshots").select("as_of_date").eq("account_id", accountId).eq("source", source)
+          .order("as_of_date", { ascending: true }).limit(1).maybeSingle(),
+      );
+      return row?.as_of_date ?? null;
+    },
+
+    async markRebaseline(accountId, asOfDate) {
+      check(await db.from("account_snapshots").update({ is_rebaseline: true }).eq("account_id", accountId).eq("as_of_date", asOfDate));
+    },
+
     async lastSyncedAt(connectionId) {
       const row = check(await db.from("provider_connections").select("last_synced_at").eq("id", connectionId).maybeSingle());
       return row?.last_synced_at ?? null;

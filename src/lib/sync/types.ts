@@ -68,6 +68,10 @@ export interface SyncStore {
   insertFlowsIfAbsent(rows: FlowInput[]): Promise<void>;
   /** Whether the account has a snapshot from `source` (only dates before `before`, if given). */
   hasSnapshotWithSource(accountId: string, source: SnapshotInput["source"], before?: string): Promise<boolean>;
+  /** Earliest as_of_date with a snapshot from `source`, or null. */
+  earliestSnapshotDate(accountId: string, source: SnapshotInput["source"]): Promise<string | null>;
+  /** Flag an existing snapshot as the point where estimated history ends. */
+  markRebaseline(accountId: string, asOfDate: string): Promise<void>;
   lastSyncedAt(connectionId: string): Promise<string | null>;
   setConnectionStatus(id: string, status: ConnectionStatus, error: string | null, syncedAt?: string): Promise<void>;
   recordRun(run: SyncRunInput): Promise<void>;

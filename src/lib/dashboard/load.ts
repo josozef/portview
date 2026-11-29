@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import "server-only";
 
 import { allocate, type AllocationRow } from "@/lib/allocation/buckets";
@@ -43,6 +44,7 @@ export type DashboardData = {
 };
 
 export async function loadDashboard(supabase: Supabase, group: string | null): Promise<DashboardData> {
+  await connection(); // request time, not prerender: the date below must be today's
   const today = etToday(new Date());
   const allAccounts = await loadAccounts(supabase);
   const groups = [...new Set(allAccounts.map((a) => a.group_name).filter((g): g is string => !!g))].sort();
