@@ -27,10 +27,10 @@ describe("secrets", () => {
     expect(() => encryptSecret("x", randomBytes(16).toString("base64"))).toThrow(/32 bytes/);
   });
 
-  it("getEncryptionKey requires PORTVIEW_ENCRYPTION_KEY", () => {
-    vi.stubEnv("PORTVIEW_ENCRYPTION_KEY", "");
-    expect(() => getEncryptionKey()).toThrow(/PORTVIEW_ENCRYPTION_KEY/);
-    vi.stubEnv("PORTVIEW_ENCRYPTION_KEY", key);
+  it("getEncryptionKey requires PORTSNIPER_ENCRYPTION_KEY", () => {
+    vi.stubEnv("PORTSNIPER_ENCRYPTION_KEY", "");
+    expect(() => getEncryptionKey()).toThrow(/PORTSNIPER_ENCRYPTION_KEY/);
+    vi.stubEnv("PORTSNIPER_ENCRYPTION_KEY", key);
     expect(getEncryptionKey()).toBe(key);
     vi.unstubAllEnvs();
   });
