@@ -1,0 +1,45 @@
+import type { Metadata } from "next";
+import { Suspense } from "react";
+
+import { signInWithGoogle } from "@/app/auth/actions";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
+
+export const metadata: Metadata = { title: "Sign in" };
+
+const ERROR_COPY: Record<string, string> = {
+  "invite-only": "This app is invite-only. Ask Joe to add your Google account.",
+};
+
+async function ErrorMessage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  const { error } = await searchParams;
+  if (!error) return null;
+  return <p className="text-loss text-sm">{ERROR_COPY[error] ?? error}</p>;
+}
+
+export default function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
+  return (
+    <main className="flex min-h-screen items-center justify-center p-4">
+      <Card className="w-full max-w-sm">
+        <CardHeader>
+          <CardTitle>Sign in to PortView</CardTitle>
+          <CardDescription>Use the Google account you were invited with.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-4">
+          <Suspense>
+            <ErrorMessage searchParams={searchParams} />
+          </Suspense>
+          <form action={signInWithGoogle}>
+            <Button type="submit" className="w-full" disabled={!isSupabaseConfigured}>
+              Continue with Google
+            </Button>
+          </form>
+          {!isSupabaseConfigured && (
+            <p className="text-muted-foreground text-xs">Supabase isn&apos;t configured yet, so sign-in is disabled.</p>
+          )}
+        </CardContent>
+      </Card>
+    </main>
+  );
+}

@@ -1,5 +1,9 @@
 import Link from "next/link";
-import { LineChart } from "lucide-react";
+import { LineChart, LogOut } from "lucide-react";
+
+import { signOut } from "@/app/auth/actions";
+import { Button } from "@/components/ui/button";
+import { isSupabaseConfigured } from "@/lib/supabase/env";
 
 import { SidebarNav } from "./sidebar-nav";
 
@@ -14,6 +18,18 @@ function Logo() {
   );
 }
 
+function SignOutButton() {
+  if (!isSupabaseConfigured) return null;
+  return (
+    <form action={signOut}>
+      <Button type="submit" variant="ghost" size="sm" className="w-full justify-start gap-2">
+        <LogOut className="size-4" />
+        Sign out
+      </Button>
+    </form>
+  );
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col md:flex-row">
@@ -21,11 +37,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       <aside className="bg-sidebar text-sidebar-foreground hidden w-60 shrink-0 flex-col gap-6 border-r p-4 md:flex">
         <Logo />
         <SidebarNav className="flex-col" />
+        <div className="mt-auto">
+          <SignOutButton />
+        </div>
       </aside>
 
       {/* Mobile top bar */}
       <header className="bg-sidebar flex flex-col gap-3 border-b px-4 py-3 md:hidden">
-        <Logo />
+        <div className="flex items-center justify-between">
+          <Logo />
+          <SignOutButton />
+        </div>
         <SidebarNav className="-mx-1 overflow-x-auto" />
       </header>
 
