@@ -1,0 +1,10 @@
+[
+  { "transaction_id": "t-sweep", "type": "SWEEP_IN", "date": "2026-11-27T00:00:00Z", "description": "Sweep from Futures",
+    "instrument": { "kind": "cash", "id": "x", "symbol": "USD", "raw_symbol": "USD", "currency": "USD" },
+    "priced_in": { "kind": "cash", "code": "USD" }, "amount": "3000", "price": "1", "units": "3000", "fee": "0", "fx_rate": null },
+  { "transaction_id": "t-jrnl", "type": "JRNLSEC", "date": "2026-06-18T00:00:00Z", "description": "SPACE EX TECH SPACEX CLASS A",
+    "instrument": { "kind": "stock", "id": "y", "symbol": "SPCX", "raw_symbol": "SPCX", "currency": "USD" },
+    "priced_in": { "kind": "cash", "code": "USD" }, "amount": "0", "price": "0", "units": "-10", "fee": "0", "fx_rate": null },
+  { "transaction_id": "t-dep", "type": "CONTRIBUTION", "date": "2026-03-02T00:00:00Z", "description": "ACH DEPOSIT",
+    "instrument": null, "priced_in": { "kind": "cash", "code": "USD" }, "amount": "5000", "price": null, "units": null, "fee": "0", "fx_rate": null }
+]
