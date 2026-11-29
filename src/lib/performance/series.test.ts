@@ -85,6 +85,24 @@ describe("buildDailySeries", () => {
     expect(linkReturns(points).twr).toBeCloseTo(0, 12);
   });
 
+  it("a sweep before the mirror account's first value counts as a withdrawal", () => {
+    // Futures account created later: its first value already contains the old sweeps,
+    // so the brokerage side of a sweep before then is money leaving the tracked portfolio.
+    const points = buildDailySeries({
+      accounts: [brokerage, futures],
+      snapshots: [snap("b", "d1", 50_000), snap("b", "d2", 47_000), snap("b", "d3", 47_000), snap("f", "d3", 3000)],
+      flows: [
+        flow("b", "d2", -3000, { kind: "internal", externalTxnId: "t9" }),
+        flow("f", "d2", 3000, { kind: "internal", externalTxnId: "mirror:t9" }),
+      ],
+      start: "d1",
+      end: "d3",
+    });
+    expect(points[1]).toMatchObject({ value: 47_000, flow: -3000 });
+    expect(points[2]).toMatchObject({ value: 50_000, flow: 3000, lateFlow: 3000 });
+    expect(linkReturns(points).twr).toBeCloseTo(0, 12);
+  });
+
   it("manual account carries value plus flows", () => {
     const points = buildDailySeries({
       accounts: [brokerage, futures],

@@ -60,16 +60,21 @@ export function buildDailySeries(input: SeriesInput): DailyPoint[] {
 
   // Counted flows (ignored excluded), with internal pairs between included accounts cancelled at portfolio level.
   const counted = input.flows.filter((f) => includedIds.has(f.accountId) && f.status !== "ignored");
+  const firstSnapDate = new Map([...snapsByAccount.entries()].map(([id, list]) => [id, list[0].date]));
+  // A side dated on or before its account's first value is already inside that value, so it
+  // cannot pair: the other side then counts as an external flow.
+  const insideFirstValue = (f: SeriesInput["flows"][number]) => {
+    const first = firstSnapDate.get(f.accountId);
+    return first === undefined || f.date <= first;
+  };
   const internalGroups = new Map<string, Set<string>>();
   for (const f of counted) {
-    if (f.kind !== "internal") continue;
+    if (f.kind !== "internal" || insideFirstValue(f)) continue;
     const accounts = internalGroups.get(pairKey(f.externalTxnId)) ?? new Set<string>();
     accounts.add(f.accountId);
     internalGroups.set(pairKey(f.externalTxnId), accounts);
   }
   const cancels = (f: SeriesInput["flows"][number]) => f.kind === "internal" && (internalGroups.get(pairKey(f.externalTxnId))?.size ?? 0) >= 2;
-
-  const firstSnapDate = new Map([...snapsByAccount.entries()].map(([id, list]) => [id, list[0].date]));
 
   const points: DailyPoint[] = [];
   let prevDate: string | null = null;
@@ -105,7 +110,7 @@ export function buildDailySeries(input: SeriesInput): DailyPoint[] {
     if (prevDate !== null) {
       for (const f of counted) {
         if (f.date <= prevDate || f.date > date) continue;
-        if (f.date <= firstSnapDate.get(f.accountId)!) continue; // inside the account's first value
+        if (insideFirstValue(f)) continue;
         if (f.amount === null) {
           incomplete = true;
           continue;

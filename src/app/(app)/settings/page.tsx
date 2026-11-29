@@ -5,12 +5,17 @@ import { disconnect, linkBrokerage, syncNow } from "@/app/(app)/settings/actions
 import { PageHeader } from "@/components/page-header";
 import { AccountsList } from "@/components/settings/accounts-list";
 import { ConnectionForm } from "@/components/settings/connection-form";
+import { ManualAccountForm } from "@/components/settings/manual-account-form";
+import { ManualPositionsEditor } from "@/components/settings/manual-positions-editor";
+import { UpdateValueForm } from "@/components/settings/update-value-form";
 import { SetupNotice } from "@/components/setup-notice";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { marketDate } from "@/lib/dates";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
+import { formatCurrency } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -31,6 +36,17 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Search>
     supabase.from("provider_connections_public").select("*").maybeSingle(),
     supabase.from("accounts").select("*").is("archived_at", null).order("created_at"),
   ]);
+  const manual = (accounts ?? []).filter((a) => a.source === "manual");
+  const manualIds = manual.map((a) => a.id);
+  const [{ data: manualSnaps }, { data: manualPositions }] = manualIds.length
+    ? await Promise.all([
+        supabase.from("account_snapshots").select("*").in("account_id", manualIds).order("as_of_date", { ascending: false }),
+        supabase.from("positions").select("*").in("account_id", manualIds).order("symbol"),
+      ])
+    : [{ data: [] }, { data: [] }];
+  const defaultDate = marketDate(new Date());
+  const brokerageAccounts = (accounts ?? []).filter((a) => a.source === "snaptrade").map((a) => ({ id: a.id, display_name: a.display_name }));
+  const nameOf = new Map((accounts ?? []).map((a) => [a.id, a.display_name]));
 
   return (
     <>
@@ -94,6 +110,43 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Search>
         </CardHeader>
         <CardContent>
           <AccountsList accounts={accounts ?? []} />
+        </CardContent>
+      </Card>
+
+      <Card className="mt-6">
+        <CardHeader>
+          <CardTitle>Manual accounts</CardTitle>
+          <CardDescription>Accounts you update by hand, such as the Schwab futures account.</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-6">
+          {manual.map((a) => {
+            const latest = (manualSnaps ?? []).find((s) => s.account_id === a.id);
+            return (
+              <section key={a.id} className="flex flex-col gap-3 border-b pb-6">
+                <div>
+                  <h3 className="font-medium">{a.display_name}</h3>
+                  <p className="text-muted-foreground text-sm tabular-nums">
+                    {latest ? `${formatCurrency(Number(latest.total_value))} as of ${latest.as_of_date}` : "No value yet"}
+                    {a.linked_account_id && ` · mirrors sweeps from ${nameOf.get(a.linked_account_id) ?? "a linked account"}`}
+                  </p>
+                </div>
+                <UpdateValueForm accountId={a.id} defaultDate={defaultDate} />
+                <ManualPositionsEditor
+                  accountId={a.id}
+                  initial={(manualPositions ?? [])
+                    .filter((p) => p.account_id === a.id)
+                    .map((p) => ({
+                      symbol: p.symbol,
+                      kind: p.kind,
+                      units: Number(p.units),
+                      price: p.price === null ? null : Number(p.price),
+                      multiplier: Number(p.multiplier),
+                    }))}
+                />
+              </section>
+            );
+          })}
+          <ManualAccountForm brokerageAccounts={brokerageAccounts} />
         </CardContent>
       </Card>
     </>

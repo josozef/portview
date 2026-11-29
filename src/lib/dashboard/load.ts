@@ -118,7 +118,12 @@ export async function loadDashboard(supabase: Supabase, group: string | null): P
   const included = accounts.filter((a) => a.include_in_totals);
   const totalValue = includedTotal(accounts, latest);
   const cashByAccount = new Map<string, number>();
-  const allocationPositions: { kind: PositionKind; description: string | null; market_value: number | null }[] = positions.map((p) => ({
+  const manualIds = new Set(included.filter((a) => a.source === "manual").map((a) => a.id));
+  // Manual accounts count by their entered value (below); their positions are reference only
+  // (futures positions carry notional, not value).
+  const allocationPositions: { kind: PositionKind; description: string | null; market_value: number | null }[] = positions
+    .filter((p) => !manualIds.has(p.account_id))
+    .map((p) => ({
     kind: p.kind,
     description: p.description,
     market_value: p.market_value === null ? null : Number(p.market_value),
