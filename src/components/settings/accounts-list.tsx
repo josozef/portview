@@ -2,13 +2,14 @@ import { updateAccount } from "@/app/(app)/settings/actions";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { UpdateValueForm } from "@/components/settings/update-value-form";
 import type { Tables } from "@/types/database";
 
 const TYPE_LABEL: Record<string, string> = {
   brokerage: "Brokerage", ira: "IRA", roth: "Roth IRA", hsa: "HSA", futures: "Futures", other: "Other",
 };
 
-export function AccountsList({ accounts }: { accounts: Tables<"accounts">[] }) {
+export function AccountsList({ accounts, startValueDate }: { accounts: Tables<"accounts">[]; startValueDate: string }) {
   if (!accounts.length) return <p className="text-muted-foreground text-sm">No accounts yet.</p>;
   return (
     <ul className="divide-y">
@@ -39,6 +40,16 @@ export function AccountsList({ accounts }: { accounts: Tables<"accounts">[] }) {
               Save
             </Button>
           </form>
+          {a.source === "snaptrade" && (
+            <details className="mt-2 text-sm">
+              <summary className="text-muted-foreground cursor-pointer text-xs">Enter a starting value</summary>
+              <p className="text-muted-foreground my-2 text-xs">
+                Only needed if balance history isn&apos;t available: enter the account&apos;s value on a date before its first sync (for
+                YTD, December 31).
+              </p>
+              <UpdateValueForm accountId={a.id} defaultDate={startValueDate} />
+            </details>
+          )}
         </li>
       ))}
       <datalist id="account-groups">

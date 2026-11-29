@@ -12,28 +12,28 @@ export const MARKET_HISTORY_START = "2024-12-01";
 
 type Db = SupabaseClient<Database>;
 
-async function latestPriceDate(db: Db, symbol: string): Promise<string | null> {
-  const { data, error } = await db
-    .from("benchmark_prices")
-    .select("price_date")
-    .eq("symbol", symbol)
-    .order("price_date", { ascending: false })
-    .limit(1);
-  if (error) throw new Error(error.message);
-  return data?.[0]?.price_date ?? null;
-}
-
 async function latestRateDate(db: Db): Promise<string | null> {
   const { data, error } = await db.from("risk_free_rates").select("rate_date").order("rate_date", { ascending: false }).limit(1);
   if (error) throw new Error(error.message);
   return data?.[0]?.rate_date ?? null;
 }
 
-/** Upsert benchmark closes and risk-free rates from the last stored date (overlapping a week). */
-export async function syncMarketData(db: Db, keys: { tiingo: string; fred: string }): Promise<void> {
+type Fetchers = { tiingo: typeof fetchTiingoAdjCloses; fred: typeof fetchFredDtb3 };
+
+/**
+ * Upsert benchmark closes and risk-free rates.
+ * Benchmark closes are refetched from the start of history each run: adjusted closes are
+ * rewritten backward by every dividend or split, so an incremental fetch would leave older
+ * rows on a stale basis and turn total returns into price returns (~3 requests of ~500 rows).
+ * Rates are not adjusted, so they are fetched from the last stored date (overlapping two weeks).
+ */
+export async function syncMarketData(
+  db: Db,
+  keys: { tiingo: string; fred: string },
+  fetchers: Fetchers = { tiingo: fetchTiingoAdjCloses, fred: fetchFredDtb3 },
+): Promise<void> {
   for (const symbol of BENCHMARK_SYMBOLS) {
-    const last = await latestPriceDate(db, symbol);
-    const prices = await fetchTiingoAdjCloses(symbol, last ? addDays(last, -7) : MARKET_HISTORY_START, keys.tiingo);
+    const prices = await fetchers.tiingo(symbol, MARKET_HISTORY_START, keys.tiingo);
     if (prices.length) {
       const { error } = await db
         .from("benchmark_prices")
@@ -42,7 +42,7 @@ export async function syncMarketData(db: Db, keys: { tiingo: string; fred: strin
     }
   }
   const lastRate = await latestRateDate(db);
-  const rates = await fetchFredDtb3(lastRate ? addDays(lastRate, -14) : MARKET_HISTORY_START, keys.fred);
+  const rates = await fetchers.fred(lastRate ? addDays(lastRate, -14) : MARKET_HISTORY_START, keys.fred);
   if (rates.length) {
     const { error } = await db
       .from("risk_free_rates")

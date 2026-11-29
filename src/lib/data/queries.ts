@@ -11,18 +11,18 @@ export async function loadAccounts(supabase: Supabase): Promise<Tables<"accounts
   return data ?? [];
 }
 
-/** Latest snapshot per account (by as_of_date). */
+/** Latest snapshot per account (by as_of_date). One small query per account, so a
+ * rarely updated account (manual, disconnected) is never crowded out by busier ones. */
 export async function loadLatestSnapshots(supabase: Supabase, accountIds: string[]): Promise<Map<string, Tables<"account_snapshots">>> {
   const latest = new Map<string, Tables<"account_snapshots">>();
-  if (!accountIds.length) return latest;
-  const { data, error } = await supabase
-    .from("account_snapshots")
-    .select("*")
-    .in("account_id", accountIds)
-    .order("as_of_date", { ascending: false })
-    .limit(accountIds.length * 40);
-  if (error) throw new Error(error.message);
-  for (const s of data ?? []) if (!latest.has(s.account_id)) latest.set(s.account_id, s);
+  const results = await Promise.all(
+    accountIds.map((id) => supabase.from("account_snapshots").select("*").eq("account_id", id).order("as_of_date", { ascending: false }).limit(1)),
+  );
+  for (const { data, error } of results) {
+    if (error) throw new Error(error.message);
+    const row = data?.[0];
+    if (row) latest.set(row.account_id, row);
+  }
   return latest;
 }
 

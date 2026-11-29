@@ -99,8 +99,10 @@ export function createSupabaseSyncStore(db: AdminClient): SyncStore {
       check(await db.from("cash_flows").upsert(rows.map(flowRow), { onConflict: "account_id,external_txn_id", ignoreDuplicates: true }));
     },
 
-    async hasSnapshotWithSource(accountId, source) {
-      const res = await db.from("account_snapshots").select("as_of_date", { count: "exact", head: true }).eq("account_id", accountId).eq("source", source);
+    async hasSnapshotWithSource(accountId, source, before) {
+      let query = db.from("account_snapshots").select("as_of_date", { count: "exact", head: true }).eq("account_id", accountId).eq("source", source);
+      if (before) query = query.lt("as_of_date", before);
+      const res = await query;
       if (res.error) throw new Error(res.error.message);
       return (res.count ?? 0) > 0;
     },
@@ -133,10 +135,21 @@ export function createSupabaseSyncStore(db: AdminClient): SyncStore {
     },
 
     async findLinkedManualAccount(accountId) {
-      const row = check(
-        await db.from("accounts").select("id").eq("linked_account_id", accountId).eq("source", "manual").is("archived_at", null).maybeSingle(),
+      // Same owner only (also enforced by the composite foreign key).
+      const owner = check(await db.from("accounts").select("user_id").eq("id", accountId).maybeSingle());
+      if (!owner) return null;
+      const rows = check(
+        await db
+          .from("accounts")
+          .select("id")
+          .eq("linked_account_id", accountId)
+          .eq("user_id", owner.user_id)
+          .eq("source", "manual")
+          .is("archived_at", null)
+          .order("created_at")
+          .limit(1),
       );
-      return row?.id ?? null;
+      return rows?.[0]?.id ?? null;
     },
 
     async listFuturesSweepFlows(accountId) {

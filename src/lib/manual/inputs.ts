@@ -1,5 +1,5 @@
 import type { PositionInput } from "@/lib/sync/types";
-import type { AccountType, PositionKind } from "@/types/database";
+import type { AccountSource, AccountType, PositionKind } from "@/types/database";
 
 export type Parsed<T> = { ok: true; value: T } | { ok: false; error: string };
 
@@ -81,4 +81,16 @@ export function manualPosition(row: ManualPositionRow): PositionInput {
     expirationDate: null,
     raw: null,
   };
+}
+
+/**
+ * Who may enter a value for which date. Manual accounts: any date. Synced accounts: only a
+ * starting value (e.g. December 31) dated before their first sync, for when SnapTrade's
+ * balance history isn't available (spec §6.4); it never overwrites synced data.
+ */
+export function valueEntryError(args: { source: AccountSource; firstSyncDate: string | null; asOfDate: string }): string | null {
+  if (args.source === "manual") return null;
+  if (!args.firstSyncDate) return "This account needs its first sync before you can enter an earlier value.";
+  if (args.asOfDate >= args.firstSyncDate) return `Synced accounts only take values dated before their first sync (${args.firstSyncDate}).`;
+  return null;
 }

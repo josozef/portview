@@ -40,8 +40,8 @@ export class FakeStore implements SyncStore {
   async insertFlowsIfAbsent(rows: FlowInput[]) {
     for (const f of rows) if (!this.flows.has(this.key(f.accountId, f.externalTxnId))) this.flows.set(this.key(f.accountId, f.externalTxnId), f);
   }
-  async hasSnapshotWithSource(accountId: string, source: SnapshotInput["source"]) {
-    return [...this.snapshots.values()].some((s) => s.accountId === accountId && s.source === source);
+  async hasSnapshotWithSource(accountId: string, source: SnapshotInput["source"], before?: string) {
+    return [...this.snapshots.values()].some((s) => s.accountId === accountId && s.source === source && (!before || s.asOfDate < before));
   }
   async lastSyncedAt(connectionId: string) {
     return this.connections.get(connectionId)?.lastSyncedAt ?? null;

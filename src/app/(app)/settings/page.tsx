@@ -12,7 +12,9 @@ import { SetupNotice } from "@/components/setup-notice";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { marketDate } from "@/lib/dates";
+import { ytdStart } from "@/lib/dashboard/compute";
+import { etToday, marketDate } from "@/lib/dates";
+import { loadLatestSnapshots } from "@/lib/data/queries";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency } from "@/lib/utils";
@@ -38,12 +40,10 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Search>
   ]);
   const manual = (accounts ?? []).filter((a) => a.source === "manual");
   const manualIds = manual.map((a) => a.id);
-  const [{ data: manualSnaps }, { data: manualPositions }] = manualIds.length
-    ? await Promise.all([
-        supabase.from("account_snapshots").select("*").in("account_id", manualIds).order("as_of_date", { ascending: false }),
-        supabase.from("positions").select("*").in("account_id", manualIds).order("symbol"),
-      ])
-    : [{ data: [] }, { data: [] }];
+  const [manualLatest, { data: manualPositions }] = await Promise.all([
+    loadLatestSnapshots(supabase, manualIds),
+    manualIds.length ? supabase.from("positions").select("*").in("account_id", manualIds).order("symbol") : Promise.resolve({ data: [] }),
+  ]);
   const defaultDate = marketDate(new Date());
   const brokerageAccounts = (accounts ?? []).filter((a) => a.source === "snaptrade").map((a) => ({ id: a.id, display_name: a.display_name }));
   const nameOf = new Map((accounts ?? []).map((a) => [a.id, a.display_name]));
@@ -55,7 +55,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Search>
         <Notice tone="info">
           Brokerage linked and synced.
           {params.history === "0" &&
-            " Value history isn't available, so YTD can't be filled in yet. Turn on the free balance history add-on in the SnapTrade dashboard, then link again (or enter December 31 values as manual snapshots)."}
+            " Value history isn't available, so YTD can't be filled in yet. Turn on the free balance history add-on in the SnapTrade dashboard, then link again, or use \"Enter a starting value\" under each account below."}
         </Notice>
       )}
       {params.synced && <Notice tone="info">Sync finished.</Notice>}
@@ -109,7 +109,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Search>
           <CardDescription>Name accounts, group them (e.g. Safe and Risky), and choose which count toward totals.</CardDescription>
         </CardHeader>
         <CardContent>
-          <AccountsList accounts={accounts ?? []} />
+          <AccountsList accounts={accounts ?? []} startValueDate={ytdStart(etToday(new Date()))} />
         </CardContent>
       </Card>
 
@@ -120,7 +120,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Search>
         </CardHeader>
         <CardContent className="flex flex-col gap-6">
           {manual.map((a) => {
-            const latest = (manualSnaps ?? []).find((s) => s.account_id === a.id);
+            const latest = manualLatest.get(a.id);
             return (
               <section key={a.id} className="flex flex-col gap-3 border-b pb-6">
                 <div>

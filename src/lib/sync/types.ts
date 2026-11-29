@@ -66,7 +66,8 @@ export interface SyncStore {
   replacePositions(accountId: string, rows: PositionInput[]): Promise<void>;
   /** Insert flows; an existing (accountId, externalTxnId) is left untouched so reviews survive re-syncs. */
   insertFlowsIfAbsent(rows: FlowInput[]): Promise<void>;
-  hasSnapshotWithSource(accountId: string, source: SnapshotInput["source"]): Promise<boolean>;
+  /** Whether the account has a snapshot from `source` (only dates before `before`, if given). */
+  hasSnapshotWithSource(accountId: string, source: SnapshotInput["source"], before?: string): Promise<boolean>;
   lastSyncedAt(connectionId: string): Promise<string | null>;
   setConnectionStatus(id: string, status: ConnectionStatus, error: string | null, syncedAt?: string): Promise<void>;
   recordRun(run: SyncRunInput): Promise<void>;

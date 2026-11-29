@@ -19,6 +19,7 @@ function fakeProvider(opts: {
   transactions?: ProviderTransaction[];
   history?: ValuePoint[] | null;
   fail?: boolean;
+  failTransactions?: boolean;
 }): PortfolioProvider {
   const fail = () => {
     if (opts.fail) throw new Error("Connection disabled by brokerage");
@@ -38,6 +39,7 @@ function fakeProvider(opts: {
       return [{ cash: opts.cash ?? 10_000, currency: "USD" }];
     },
     async getTransactions() {
+      if (opts.failTransactions) throw new Error("Rate limited");
       return opts.transactions ?? [];
     },
     async getValueHistory() {
@@ -133,6 +135,22 @@ describe("syncConnection", () => {
     expect(store.snapshotsFor("acct-e1").at(-1)).toMatchObject({ asOfDate: "2026-12-01", isRebaseline: false });
   });
 
+  it("a second sync on the same market date keeps the rebaseline flag", async () => {
+    const store = new FakeStore();
+    const history = [{ date: "2026-11-27", totalValue: 10_900 }];
+    await syncConnection({ store, provider: fakeProvider({ history }), connection: conn, now: NOW, backfill: true });
+    await syncConnection({ store, provider: fakeProvider({}), connection: conn, now: NOW, backfill: false });
+    expect(store.snapshotsFor("acct-e1").at(-1)).toMatchObject({ asOfDate: "2026-11-30", source: "sync", isRebaseline: true });
+  });
+
+  it("writes nothing for an account whose transactions fail to load", async () => {
+    const store = new FakeStore();
+    const result = await syncConnection({ store, provider: fakeProvider({ failTransactions: true }), connection: conn, now: NOW, backfill: false });
+    expect(result.ok).toBe(false);
+    expect(store.snapshotsFor("acct-e1")).toHaveLength(0);
+    expect(store.positions.get("acct-e1")).toBeUndefined();
+  });
+
   it("reports when value history is unavailable", async () => {
     const store = new FakeStore();
     const result = await syncConnection({ store, provider: fakeProvider({ history: null }), connection: conn, now: NOW, backfill: true });
@@ -174,5 +192,22 @@ describe("syncAll", () => {
     expect(store.snapshotsFor("acct-e-bad")).toHaveLength(0);
     expect(store.snapshotsFor("acct-e-good")).toHaveLength(1);
     expect(store.runs.map((r) => r.status)).toEqual(["error", "ok"]);
+  });
+
+  it("a store error while recording a failure does not stop other connections", async () => {
+    const store = new FakeStore();
+    const original = store.recordRun.bind(store);
+    store.recordRun = async (run) => {
+      if (run.connectionId === "bad") throw new Error("db down");
+      return original(run);
+    };
+    const results = await syncAll({
+      store,
+      connections: [{ id: "bad", userId: "u1" }, { id: "good", userId: "u2" }],
+      providerFor: (c) => fakeProvider({ fail: c.id === "bad" }),
+      now: NOW,
+    });
+    expect(results.map((r) => r.ok)).toEqual([false, true]);
+    expect(results[0].error).toContain("db down");
   });
 });

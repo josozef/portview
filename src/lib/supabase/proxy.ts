@@ -1,14 +1,15 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { isPublicPath } from "@/lib/auth/paths";
+import { routeFor } from "@/lib/auth/paths";
 
 import { isSupabaseConfigured, supabasePublishableKey, supabaseUrl } from "./env";
 
 /**
- * Refreshes the Supabase auth session cookie on every request and redirects
- * signed-out users to /sign-in. This is an optimistic check; RLS and the
- * allowlist check in the (app) layout are the real gates.
+ * Refreshes the Supabase auth session cookie on every request, redirects
+ * signed-out users to /sign-in, and signs out sessions whose email isn't on the
+ * allowlist (spec §6.9; covers users created before the auth hook was enabled).
+ * Runs for pages, server actions and route handlers alike. RLS stays the data gate.
  */
 export async function updateSession(request: NextRequest) {
   let response = NextResponse.next({ request });
@@ -37,17 +38,22 @@ export async function updateSession(request: NextRequest) {
   const signedIn = Boolean(data?.claims);
   const { pathname } = request.nextUrl;
 
-  if (!signedIn && !isPublicPath(pathname)) return redirectKeepingCookies(request, response, "/sign-in");
-  if (signedIn && pathname === "/sign-in") return redirectKeepingCookies(request, response, "/dashboard");
+  let allowed: boolean | null = null;
+  if (signedIn) {
+    const { data: ok, error } = await supabase.rpc("current_user_is_allowed");
+    allowed = error ? null : ok === true;
+  }
 
-  return response;
+  const decision = routeFor({ pathname, signedIn, allowed });
+  if (decision === "next") return response;
+  // signOut writes the cleared cookies onto `response`, which the redirect carries over.
+  if (decision.signOut) await supabase.auth.signOut();
+  return redirectKeepingCookies(request, response, decision.redirect);
 }
 
 /** Redirect while carrying over any refreshed auth cookies set on `response`. */
 function redirectKeepingCookies(request: NextRequest, response: NextResponse, to: string) {
-  const url = request.nextUrl.clone();
-  url.pathname = to;
-  url.search = "";
+  const url = new URL(to, request.nextUrl.origin);
   const redirect = NextResponse.redirect(url);
   response.cookies.getAll().forEach((cookie) => redirect.cookies.set(cookie));
   return redirect;

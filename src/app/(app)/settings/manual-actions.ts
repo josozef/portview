@@ -10,6 +10,7 @@ import {
   type ManualAccountInput,
   type ManualPositionRow,
   type ManualValueInput,
+  valueEntryError,
 } from "@/lib/manual/inputs";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseSyncStore } from "@/lib/sync/store";
@@ -81,8 +82,27 @@ export async function createManualAccountForm(_prev: ActionState, form: FormData
   return createManualAccount(parsed.value);
 }
 
+/** Manual accounts: any date. Synced accounts: a starting value before their first sync (spec §6.4). */
 export async function recordManualValue(accountId: string, input: ManualValueInput): Promise<ActionState> {
-  const { db } = await ownManualAccount(accountId);
+  const userId = await requireUserId();
+  const db = createAdminClient();
+  const { data: account, error: accountError } = await db.from("accounts").select("id, source").eq("id", accountId).eq("user_id", userId).maybeSingle();
+  if (accountError) return { error: accountError.message };
+  if (!account) return { error: "Account not found." };
+  let firstSyncDate: string | null = null;
+  if (account.source !== "manual") {
+    const { data: first, error } = await db
+      .from("account_snapshots")
+      .select("as_of_date")
+      .eq("account_id", accountId)
+      .eq("source", "sync")
+      .order("as_of_date")
+      .limit(1);
+    if (error) return { error: error.message };
+    firstSyncDate = first?.[0]?.as_of_date ?? null;
+  }
+  const rejected = valueEntryError({ source: account.source, firstSyncDate, asOfDate: input.as_of_date });
+  if (rejected) return { error: rejected };
   const { error } = await db.from("account_snapshots").upsert(
     {
       account_id: accountId,

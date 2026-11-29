@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { manualPosition, parseManualAccount, parseManualValue } from "./inputs";
+import { manualPosition, parseManualAccount, parseManualValue, valueEntryError } from "./inputs";
 
 const form = (entries: Record<string, string>) => {
   const f = new FormData();
@@ -55,5 +55,16 @@ describe("manualPosition", () => {
   });
   it("leaves market value empty without a price", () => {
     expect(manualPosition({ symbol: "X", kind: "other", units: 1, price: null, multiplier: 1 }).marketValue).toBeNull();
+  });
+});
+
+describe("valueEntryError", () => {
+  it("lets manual accounts take any date", () => {
+    expect(valueEntryError({ source: "manual", firstSyncDate: null, asOfDate: "2026-11-27" })).toBeNull();
+  });
+  it("lets a synced account take a starting value only before its first sync", () => {
+    expect(valueEntryError({ source: "snaptrade", firstSyncDate: "2026-11-27", asOfDate: "2025-12-31" })).toBeNull();
+    expect(valueEntryError({ source: "snaptrade", firstSyncDate: "2026-11-27", asOfDate: "2026-11-27" })).toMatch(/before/);
+    expect(valueEntryError({ source: "snaptrade", firstSyncDate: null, asOfDate: "2025-12-31" })).toMatch(/sync/);
   });
 });

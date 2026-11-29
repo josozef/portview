@@ -87,37 +87,36 @@ export async function syncConnection(args: {
         notes.push(`${account.displayName}: net value ${account.netValue.toFixed(2)} differs from cash + positions ${computed.toFixed(2)}`);
       }
 
-      // Backfill estimated history for dates before this sync's date.
-      let wroteHistory = false;
-      let historyStart: string | null = null;
+      // Estimated history for dates before this sync's date.
+      let historyRows: SnapshotInput[] = [];
       if (backfill) {
         const history = await provider.getValueHistory(account.externalId);
         historyAvailable = (historyAvailable ?? false) || history !== null;
-        const rows: SnapshotInput[] = (history ?? [])
+        historyRows = (history ?? [])
           .filter((h) => h.date < asOfDate && !isWeekend(h.date))
           .map((h) => ({
             accountId, asOfDate: h.date, totalValue: h.totalValue, cashValue: null,
             source: "backfill", isEstimated: true, isRebaseline: false,
           }));
-        if (rows.length) {
-          await store.insertSnapshotsIfAbsent(rows);
-          wroteHistory = true;
-          historyStart = rows.map((r) => r.asOfDate).sort()[0];
-        }
       }
+      const historyStart = historyRows.length ? historyRows.map((r) => r.asOfDate).sort()[0] : null;
 
-      const hasBackfill = wroteHistory || (await store.hasSnapshotWithSource(accountId, "backfill"));
-      const hadSync = await store.hasSnapshotWithSource(accountId, "sync");
-      await store.upsertSnapshot({
-        accountId, asOfDate, totalValue, cashValue: cash, source: "sync", isEstimated: false,
-        isRebaseline: hasBackfill && !hadSync,
-      });
-      await store.replacePositions(accountId, positionRows);
-
-      // Cash flows.
+      // Fetch everything before writing anything, so a failure mid-account leaves no
+      // snapshot without its flows (spec review focus #4).
       const since = historyStart
         ?? (lastSynced ? addDays(lastSynced.slice(0, 10), -OVERLAP_DAYS) : addDays(asOfDate, -DEFAULT_LOOKBACK_DAYS));
       const transactions = await provider.getTransactions(account.externalId, since);
+
+      if (historyRows.length) await store.insertSnapshotsIfAbsent(historyRows);
+      const hasBackfill = historyRows.length > 0 || (await store.hasSnapshotWithSource(accountId, "backfill"));
+      // Only a sync row from an earlier date ends the rebaseline; re-running the same
+      // market date (evening link + morning cron, "Sync now") keeps the flag.
+      const hadEarlierSync = await store.hasSnapshotWithSource(accountId, "sync", asOfDate);
+      await store.upsertSnapshot({
+        accountId, asOfDate, totalValue, cashValue: cash, source: "sync", isEstimated: false,
+        isRebaseline: hasBackfill && !hadEarlierSync,
+      });
+      await store.replacePositions(accountId, positionRows);
       const priceBySymbol = new Map(positionRows.map((p) => [p.symbol, p.price]));
       const flows: FlowInput[] = [];
       const sweeps: FlowInput[] = [];
@@ -170,7 +169,13 @@ export async function syncAll(args: {
       results.push({ connectionId: connection.id, ok: false, accountsSynced: 0, error: message, notes: [] });
       continue;
     }
-    results.push(await syncConnection({ store: args.store, provider, connection, now: args.now, backfill: false }));
+    try {
+      results.push(await syncConnection({ store: args.store, provider, connection, now: args.now, backfill: false }));
+    } catch (e) {
+      // syncConnection's own error path failed (e.g. the database is down); keep going.
+      const message = e instanceof Error ? e.message : String(e);
+      results.push({ connectionId: connection.id, ok: false, accountsSynced: 0, error: message, notes: [] });
+    }
   }
   return results;
 }

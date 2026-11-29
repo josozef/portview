@@ -8,12 +8,14 @@ import { createSupabaseSyncStore } from "./store";
 import { syncConnection } from "./sync";
 import type { SyncResult } from "./types";
 
-/** The signed-in user's id, or throws. */
+/** The signed-in, allowlisted user's id, or throws. Every admin-client action calls this. */
 export async function requireUserId(): Promise<string> {
   const supabase = await createClient();
   const { data } = await supabase.auth.getClaims();
   const sub = data?.claims?.sub;
   if (!sub) throw new Error("Not signed in.");
+  const { data: allowed, error } = await supabase.rpc("current_user_is_allowed");
+  if (error || allowed !== true) throw new Error("This app is invite-only.");
   return sub;
 }
 
