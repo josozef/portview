@@ -1,6 +1,3 @@
--- Sample prices for local development (`supabase db reset` runs this file).
-insert into public.asset_prices (symbol, price) values
-  ('VTI', 285.40),
-  ('AAPL', 232.10),
-  ('BND', 73.25)
-on conflict (symbol) do nothing;
+-- Local development seed (`supabase db reset` runs this file).
+-- Add your Google account so you can sign in locally:
+-- insert into public.allowed_emails (email) values ('you@gmail.com');
