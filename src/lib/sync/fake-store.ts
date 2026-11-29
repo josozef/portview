@@ -43,6 +43,13 @@ export class FakeStore implements SyncStore {
   async hasSnapshotWithSource(accountId: string, source: SnapshotInput["source"], before?: string) {
     return [...this.snapshots.values()].some((s) => s.accountId === accountId && s.source === source && (!before || s.asOfDate < before));
   }
+  async earliestSnapshotDate(accountId: string, source: SnapshotInput["source"]) {
+    return this.snapshotsFor(accountId).find((s) => s.source === source)?.asOfDate ?? null;
+  }
+  async markRebaseline(accountId: string, asOfDate: string) {
+    const s = this.snapshots.get(this.key(accountId, asOfDate));
+    if (s) this.snapshots.set(this.key(accountId, asOfDate), { ...s, isRebaseline: true });
+  }
   async lastSyncedAt(connectionId: string) {
     return this.connections.get(connectionId)?.lastSyncedAt ?? null;
   }

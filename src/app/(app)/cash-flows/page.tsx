@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
@@ -21,6 +22,7 @@ async function CashFlows() {
   const accounts = await loadAccounts(supabase);
   if (!accounts.length) return <EmptyState />;
   const names = new Map(accounts.map((a) => [a.id, a.display_name]));
+  await connection(); // request time, not prerender: the date below must be today's
   const today = etToday(new Date());
 
   const [{ data: review }, { data: recent }] = await Promise.all([
