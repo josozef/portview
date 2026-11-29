@@ -15,7 +15,7 @@ PortSniper runs at **https://portsniper.com**. Do these in order. Steps 1–4 ar
    - `NEXT_PUBLIC_SUPABASE_URL`
    - `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`
    - `SUPABASE_SECRET_KEY` (server-only; never prefix with `NEXT_PUBLIC_`)
-4. Apply the schema: `npx supabase login`, `npx supabase link --project-ref <ref>`, `npx supabase db push`.
+4. Apply the schema: `npx supabase login`, `npx supabase link --project-ref <ref>`, `npx supabase db push --remote` (without `--remote`, recent CLI versions target a local Docker database).
 
 ## 3. Google sign-in
 
