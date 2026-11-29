@@ -1,0 +1,30 @@
+[
+  {
+    "instrument": {
+      "kind": "option", "id": "opt-1", "symbol": "QQQ   261218C00700000", "option_type": "CALL",
+      "strike_price": "700", "expiration_date": "2026-12-18", "multiplier": "100",
+      "underlying": { "kind": "etf", "id": "u-1", "symbol": "QQQ", "raw_symbol": "QQQ", "description": "Invesco QQQ Trust, Series 1", "currency": "USD" }
+    },
+    "units": "5", "price": "2.3631", "cost_basis": "1.8651", "currency": "USD"
+  },
+  {
+    "instrument": {
+      "kind": "option", "id": "opt-2", "symbol": "WFC   270617P00075000", "option_type": "PUT",
+      "strike_price": "75", "expiration_date": "2027-06-17", "multiplier": "100",
+      "underlying": { "kind": "stock", "id": "u-2", "symbol": "WFC", "raw_symbol": "WFC", "description": "Wells Fargo", "currency": "USD" }
+    },
+    "units": "-2", "price": "3.795", "cost_basis": "2.9851", "currency": "USD"
+  },
+  {
+    "instrument": { "kind": "adr", "id": "s-1", "symbol": "TSM", "raw_symbol": "TSM", "description": "Taiwan Semiconductor ADR", "currency": "USD", "exchange": "XNYS" },
+    "units": "10", "price": "200", "cost_basis": "150", "currency": "USD"
+  },
+  {
+    "instrument": { "kind": "other", "id": "c-1", "symbol": "FDIC99516", "raw_symbol": "FDIC99516", "description": "FDIC Insured Deposit", "currency": "USD" },
+    "units": "1000", "price": "1", "cost_basis": "1", "currency": "USD", "cash_equivalent": true
+  },
+  {
+    "instrument": { "kind": "mutualfund", "id": "m-1", "symbol": "FXAIX", "raw_symbol": "FXAIX", "description": "Fidelity 500 Index", "currency": "USD" },
+    "units": "3.5", "price": "220", "cost_basis": null, "currency": "USD"
+  }
+]

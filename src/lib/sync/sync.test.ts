@@ -1,0 +1,213 @@
+import { describe, expect, it } from "vitest";
+
+import type { PortfolioProvider, ProviderAccount, ProviderPosition, ProviderTransaction, ValuePoint } from "@/lib/providers/types";
+
+import { FakeStore } from "./fake-store";
+import { mirrorFuturesSweeps, syncAll, syncConnection } from "./sync";
+
+const NOW = new Date("2026-12-01T10:30:00Z"); // market date 2026-11-30
+const conn = { id: "c1", userId: "u1" };
+
+function position(p: Partial<ProviderPosition>): ProviderPosition {
+  return { symbol: "X", description: null, kind: "stock", units: 1, price: 1, multiplier: 1, costBasisPerUnit: null, currency: "USD", raw: {}, ...p };
+}
+
+function fakeProvider(opts: {
+  accounts?: ProviderAccount[];
+  positions?: ProviderPosition[];
+  cash?: number;
+  transactions?: ProviderTransaction[];
+  history?: ValuePoint[] | null;
+  fail?: boolean;
+  failTransactions?: boolean;
+}): PortfolioProvider {
+  const fail = () => {
+    if (opts.fail) throw new Error("Connection disabled by brokerage");
+  };
+  return {
+    async listAccounts() {
+      fail();
+      return opts.accounts ?? [{ externalId: "e1", institution: "Schwab", displayName: "Brokerage", rawType: "investmentAccount", accountType: "brokerage", netValue: 11_181.55 }];
+    },
+    async getPositions() {
+      return opts.positions ?? [
+        position({ symbol: "QQQ C700", kind: "option", units: 5, price: 2.3631, multiplier: 100, costBasisPerUnit: 1.8651 }),
+        position({ symbol: "MMF", kind: "cash_equivalent", units: 4000, price: 1 }),
+      ];
+    },
+    async getBalances() {
+      return [{ cash: opts.cash ?? 10_000, currency: "USD" }];
+    },
+    async getTransactions() {
+      if (opts.failTransactions) throw new Error("Rate limited");
+      return opts.transactions ?? [];
+    },
+    async getValueHistory() {
+      return opts.history === undefined ? null : opts.history;
+    },
+    async listDisabledConnectionIds() {
+      return [];
+    },
+    async getConnectUrl() {
+      return "https://example.com";
+    },
+    async check() {},
+  };
+}
+
+const sweep: ProviderTransaction = {
+  externalId: "t-sweep", date: "2026-11-27", type: "SWEEP_OUT", description: "Sweep to Futures",
+  amount: -3000, units: null, price: null, symbol: null, instrumentKind: "cash", raw: {},
+};
+
+describe("syncConnection", () => {
+  it("snapshot uses net value and excludes cash equivalents from the sanity sum", async () => {
+    const store = new FakeStore();
+    const result = await syncConnection({ store, provider: fakeProvider({}), connection: conn, now: NOW, backfill: false });
+    expect(result.ok).toBe(true);
+    const [snap] = store.snapshotsFor("acct-e1");
+    expect(snap).toMatchObject({ asOfDate: "2026-11-30", totalValue: 11_181.55, cashValue: 10_000, source: "sync", isRebaseline: false });
+    // 10,000 cash + 1,181.55 option = net value; the 4,000 money market must not be added again.
+    expect(result.notes).toEqual([]);
+  });
+
+  it("notes a mismatch over 2% between net value and cash + positions", async () => {
+    const store = new FakeStore();
+    const result = await syncConnection({ store, provider: fakeProvider({ cash: 5_000 }), connection: conn, now: NOW, backfill: false });
+    expect(result.notes[0]).toMatch(/differs/);
+    expect(store.runs[0]).toMatchObject({ status: "ok", error: expect.stringMatching(/differs/) });
+  });
+
+  it("option market value applies multiplier", async () => {
+    const store = new FakeStore();
+    await syncConnection({ store, provider: fakeProvider({}), connection: conn, now: NOW, backfill: false });
+    const option = store.positions.get("acct-e1")!.find((p) => p.kind === "option")!;
+    expect(option.marketValue).toBeCloseTo(1181.55, 2);
+    expect(option.costBasisTotal).toBeCloseTo(932.55, 2);
+  });
+
+  it("resync is idempotent", async () => {
+    const store = new FakeStore();
+    const provider = fakeProvider({ transactions: [sweep] });
+    await syncConnection({ store, provider, connection: conn, now: NOW, backfill: false });
+    await syncConnection({ store, provider, connection: conn, now: NOW, backfill: false });
+    expect(store.snapshotsFor("acct-e1")).toHaveLength(1);
+    expect(store.positions.get("acct-e1")).toHaveLength(2);
+    expect(store.flows.size).toBe(1);
+  });
+
+  it("keeps a reviewed flow's status on re-sync", async () => {
+    const store = new FakeStore();
+    const provider = fakeProvider({ transactions: [sweep] });
+    await syncConnection({ store, provider, connection: conn, now: NOW, backfill: false });
+    const key = [...store.flows.keys()][0];
+    store.flows.set(key, { ...store.flows.get(key)!, status: "ignored" });
+    await syncConnection({ store, provider, connection: conn, now: NOW, backfill: false });
+    expect(store.flows.get(key)!.status).toBe("ignored");
+  });
+
+  it("backfill never overwrites a sync row and skips dates on or after the sync date", async () => {
+    const store = new FakeStore();
+    await syncConnection({ store, provider: fakeProvider({}), connection: conn, now: new Date("2026-11-25T22:00:00Z"), backfill: false });
+    const history = [
+      { date: "2026-11-24", totalValue: 100 },
+      { date: "2026-11-25", totalValue: 200 }, // has a sync row already
+      { date: "2026-11-28", totalValue: 300 }, // Saturday: skipped
+      { date: "2026-11-30", totalValue: 400 }, // same day as this sync: skipped
+    ];
+    await syncConnection({ store, provider: fakeProvider({ history }), connection: conn, now: NOW, backfill: true });
+    const snaps = store.snapshotsFor("acct-e1");
+    expect(snaps.map((s) => [s.asOfDate, s.source])).toEqual([
+      ["2026-11-24", "backfill"],
+      ["2026-11-25", "sync"],
+      ["2026-11-30", "sync"],
+    ]);
+    expect(snaps[0].isEstimated).toBe(true);
+  });
+
+  it("first sync after backfill is a rebaseline", async () => {
+    const store = new FakeStore();
+    const history = [{ date: "2026-11-27", totalValue: 10_900 }];
+    const result = await syncConnection({ store, provider: fakeProvider({ history }), connection: conn, now: NOW, backfill: true });
+    expect(result.historyAvailable).toBe(true);
+    expect(store.snapshotsFor("acct-e1").at(-1)).toMatchObject({ source: "sync", isRebaseline: true });
+    await syncConnection({ store, provider: fakeProvider({}), connection: conn, now: new Date("2026-12-02T10:30:00Z"), backfill: false });
+    expect(store.snapshotsFor("acct-e1").at(-1)).toMatchObject({ asOfDate: "2026-12-01", isRebaseline: false });
+  });
+
+  it("a second sync on the same market date keeps the rebaseline flag", async () => {
+    const store = new FakeStore();
+    const history = [{ date: "2026-11-27", totalValue: 10_900 }];
+    await syncConnection({ store, provider: fakeProvider({ history }), connection: conn, now: NOW, backfill: true });
+    await syncConnection({ store, provider: fakeProvider({}), connection: conn, now: NOW, backfill: false });
+    expect(store.snapshotsFor("acct-e1").at(-1)).toMatchObject({ asOfDate: "2026-11-30", source: "sync", isRebaseline: true });
+  });
+
+  it("writes nothing for an account whose transactions fail to load", async () => {
+    const store = new FakeStore();
+    const result = await syncConnection({ store, provider: fakeProvider({ failTransactions: true }), connection: conn, now: NOW, backfill: false });
+    expect(result.ok).toBe(false);
+    expect(store.snapshotsFor("acct-e1")).toHaveLength(0);
+    expect(store.positions.get("acct-e1")).toBeUndefined();
+  });
+
+  it("reports when value history is unavailable", async () => {
+    const store = new FakeStore();
+    const result = await syncConnection({ store, provider: fakeProvider({ history: null }), connection: conn, now: NOW, backfill: true });
+    expect(result.historyAvailable).toBe(false);
+    expect(store.snapshotsFor("acct-e1").at(-1)!.isRebaseline).toBe(false);
+  });
+
+  it("futures sweep is mirrored onto linked manual account", async () => {
+    const store = new FakeStore();
+    store.addManualAccount("futures-1", "acct-e1");
+    await store.upsertAccount({ userId: "u1", connectionId: "c1", externalId: "e1", institution: null, displayName: "B", accountType: "brokerage" });
+    await syncConnection({ store, provider: fakeProvider({ transactions: [sweep] }), connection: conn, now: NOW, backfill: false });
+    const flows = [...store.flows.values()];
+    expect(flows).toContainEqual(expect.objectContaining({ accountId: "acct-e1", kind: "internal", amount: -3000, externalTxnId: "t-sweep" }));
+    expect(flows).toContainEqual(expect.objectContaining({ accountId: "futures-1", kind: "internal", amount: 3000, externalTxnId: "mirror:t-sweep" }));
+  });
+
+  it("mirrorFuturesSweeps copies existing sweeps to a newly linked account", async () => {
+    const store = new FakeStore();
+    await syncConnection({ store, provider: fakeProvider({ transactions: [sweep] }), connection: conn, now: NOW, backfill: false });
+    store.addManualAccount("futures-1", "acct-e1");
+    await mirrorFuturesSweeps(store, "acct-e1");
+    expect(store.flows.get("futures-1|mirror:t-sweep")).toMatchObject({ amount: 3000 });
+  });
+});
+
+describe("syncAll", () => {
+  it("one failing connection does not stop others", async () => {
+    const store = new FakeStore();
+    const results = await syncAll({
+      store,
+      connections: [{ id: "bad", userId: "u1" }, { id: "good", userId: "u2" }],
+      providerFor: (c) => fakeProvider({ fail: c.id === "bad", accounts: [{ externalId: `e-${c.id}`, institution: null, displayName: "A", rawType: "IRA", accountType: "ira", netValue: 100 }], positions: [], cash: 100 }),
+      now: NOW,
+    });
+    expect(results.map((r) => r.ok)).toEqual([false, true]);
+    expect(store.connections.get("bad")).toMatchObject({ status: "error", error: "Connection disabled by brokerage" });
+    expect(store.connections.get("good")).toMatchObject({ status: "active", lastSyncedAt: NOW.toISOString() });
+    expect(store.snapshotsFor("acct-e-bad")).toHaveLength(0);
+    expect(store.snapshotsFor("acct-e-good")).toHaveLength(1);
+    expect(store.runs.map((r) => r.status)).toEqual(["error", "ok"]);
+  });
+
+  it("a store error while recording a failure does not stop other connections", async () => {
+    const store = new FakeStore();
+    const original = store.recordRun.bind(store);
+    store.recordRun = async (run) => {
+      if (run.connectionId === "bad") throw new Error("db down");
+      return original(run);
+    };
+    const results = await syncAll({
+      store,
+      connections: [{ id: "bad", userId: "u1" }, { id: "good", userId: "u2" }],
+      providerFor: (c) => fakeProvider({ fail: c.id === "bad" }),
+      now: NOW,
+    });
+    expect(results.map((r) => r.ok)).toEqual([false, true]);
+    expect(results[0].error).toContain("db down");
+  });
+});

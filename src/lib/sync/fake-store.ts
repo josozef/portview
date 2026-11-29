@@ -1,0 +1,67 @@
+// In-memory SyncStore for tests.
+import type { AccountUpsert, FlowInput, PositionInput, SnapshotInput, SyncRunInput, SyncStore } from "./types";
+import type { ConnectionStatus } from "@/types/database";
+
+export class FakeStore implements SyncStore {
+  accounts = new Map<string, AccountUpsert & { id: string; linkedAccountId?: string; source: "snaptrade" | "manual" }>();
+  snapshots = new Map<string, SnapshotInput>();
+  positions = new Map<string, PositionInput[]>();
+  flows = new Map<string, FlowInput>();
+  runs: SyncRunInput[] = [];
+  connections = new Map<string, { status: ConnectionStatus; error: string | null; lastSyncedAt: string | null }>();
+
+  private key(...parts: string[]) {
+    return parts.join("|");
+  }
+
+  addManualAccount(id: string, linkedAccountId: string) {
+    this.accounts.set(id, {
+      id, linkedAccountId, source: "manual", userId: "u1", connectionId: "", externalId: id,
+      institution: null, displayName: "Futures", accountType: "futures",
+    });
+  }
+
+  async upsertAccount(input: AccountUpsert) {
+    const existing = [...this.accounts.values()].find((a) => a.userId === input.userId && a.externalId === input.externalId);
+    if (existing) return existing.id;
+    const id = `acct-${input.externalId}`;
+    this.accounts.set(id, { ...input, id, source: "snaptrade" });
+    return id;
+  }
+  async upsertSnapshot(s: SnapshotInput) {
+    this.snapshots.set(this.key(s.accountId, s.asOfDate), s);
+  }
+  async insertSnapshotsIfAbsent(rows: SnapshotInput[]) {
+    for (const s of rows) if (!this.snapshots.has(this.key(s.accountId, s.asOfDate))) this.snapshots.set(this.key(s.accountId, s.asOfDate), s);
+  }
+  async replacePositions(accountId: string, rows: PositionInput[]) {
+    this.positions.set(accountId, rows);
+  }
+  async insertFlowsIfAbsent(rows: FlowInput[]) {
+    for (const f of rows) if (!this.flows.has(this.key(f.accountId, f.externalTxnId))) this.flows.set(this.key(f.accountId, f.externalTxnId), f);
+  }
+  async hasSnapshotWithSource(accountId: string, source: SnapshotInput["source"], before?: string) {
+    return [...this.snapshots.values()].some((s) => s.accountId === accountId && s.source === source && (!before || s.asOfDate < before));
+  }
+  async lastSyncedAt(connectionId: string) {
+    return this.connections.get(connectionId)?.lastSyncedAt ?? null;
+  }
+  async setConnectionStatus(id: string, status: ConnectionStatus, error: string | null, syncedAt?: string) {
+    const prev = this.connections.get(id);
+    this.connections.set(id, { status, error, lastSyncedAt: syncedAt ?? prev?.lastSyncedAt ?? null });
+  }
+  async recordRun(run: SyncRunInput) {
+    this.runs.push(run);
+  }
+  async findLinkedManualAccount(accountId: string) {
+    return [...this.accounts.values()].find((a) => a.source === "manual" && a.linkedAccountId === accountId)?.id ?? null;
+  }
+  async listFuturesSweepFlows(accountId: string) {
+    return [...this.flows.values()].filter(
+      (f) => f.accountId === accountId && f.kind === "internal" && !f.externalTxnId.startsWith("mirror:"),
+    );
+  }
+  snapshotsFor(accountId: string) {
+    return [...this.snapshots.values()].filter((s) => s.accountId === accountId).sort((a, b) => a.asOfDate.localeCompare(b.asOfDate));
+  }
+}

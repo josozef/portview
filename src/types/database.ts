@@ -6,106 +6,150 @@
  *   npx supabase gen types typescript --project-id <project-ref> > src/types/database.ts
  */
 
-export type AssetClass = "stock" | "etf" | "mutual_fund" | "bond" | "crypto" | "cash" | "other";
-
-export type TransactionType =
-  | "buy"
-  | "sell"
-  | "dividend"
-  | "interest"
+export type AccountType = "brokerage" | "ira" | "roth" | "hsa" | "futures" | "other";
+export type AccountSource = "snaptrade" | "manual" | "csv";
+export type SnapshotSource = "sync" | "backfill" | "manual" | "csv";
+export type PositionKind =
+  | "stock"
+  | "etf"
+  | "mutual_fund"
+  | "bond"
+  | "option"
+  | "future"
+  | "cash_equivalent"
+  | "other";
+export type FlowKind =
   | "deposit"
   | "withdrawal"
-  | "fee"
-  | "split";
+  | "transfer_in"
+  | "transfer_out"
+  | "securities_in"
+  | "securities_out"
+  | "internal";
+export type FlowStatus = "auto" | "confirmed" | "ignored" | "needs_review";
+export type ConnectionStatus = "active" | "error" | "disabled";
+
+type Table<Row, Required extends keyof Row> = {
+  Row: Row;
+  Insert: Pick<Row, Required> & Partial<Omit<Row, Required>>;
+  Update: Partial<Row>;
+  Relationships: [];
+};
+
+type ProviderConnectionRow = {
+  id: string;
+  user_id: string;
+  provider: "snaptrade";
+  client_id: string;
+  consumer_key_ciphertext: string;
+  key_type: "personal" | "commercial";
+  status: ConnectionStatus;
+  last_synced_at: string | null;
+  last_error: string | null;
+  created_at: string;
+};
+
+type AccountRow = {
+  id: string;
+  user_id: string;
+  connection_id: string | null;
+  external_account_id: string | null;
+  institution: string | null;
+  display_name: string;
+  account_type: AccountType;
+  source: AccountSource;
+  group_name: string | null;
+  include_in_totals: boolean;
+  linked_account_id: string | null;
+  first_tracked_on: string | null;
+  archived_at: string | null;
+  created_at: string;
+};
+
+type AccountSnapshotRow = {
+  account_id: string;
+  as_of_date: string;
+  total_value: number;
+  cash_value: number | null;
+  source: SnapshotSource;
+  is_estimated: boolean;
+  is_rebaseline: boolean;
+  created_at: string;
+};
+
+type PositionRow = {
+  id: string;
+  account_id: string;
+  symbol: string;
+  description: string | null;
+  kind: PositionKind;
+  units: number;
+  price: number | null;
+  multiplier: number;
+  market_value: number | null;
+  cost_basis_total: number | null;
+  currency: string;
+  as_of: string;
+  underlying_symbol: string | null;
+  option_type: "call" | "put" | null;
+  strike: number | null;
+  expiration_date: string | null;
+  raw: unknown;
+};
+
+type CashFlowRow = {
+  id: string;
+  account_id: string;
+  flow_date: string;
+  amount: number | null;
+  kind: FlowKind;
+  status: FlowStatus;
+  external_txn_id: string;
+  description: string | null;
+  raw: unknown;
+  created_at: string;
+};
+
+type SyncRunRow = {
+  id: string;
+  connection_id: string;
+  started_at: string;
+  finished_at: string | null;
+  status: "ok" | "error";
+  accounts_synced: number;
+  error: string | null;
+};
 
 export type Database = {
   public: {
     Tables: {
-      portfolios: {
-        Row: {
-          id: string;
-          user_id: string;
-          name: string;
-          base_currency: string;
-          created_at: string;
-          updated_at: string;
-        };
-        Insert: {
-          id?: string;
-          user_id?: string;
-          name: string;
-          base_currency?: string;
-          created_at?: string;
-          updated_at?: string;
-        };
-        Update: Partial<Database["public"]["Tables"]["portfolios"]["Insert"]>;
-        Relationships: [];
-      };
-      transactions: {
-        Row: {
-          id: string;
-          portfolio_id: string;
-          type: TransactionType;
-          symbol: string | null;
-          asset_class: AssetClass | null;
-          quantity: number;
-          price: number;
-          fees: number;
-          currency: string;
-          executed_at: string;
-          notes: string | null;
-          created_at: string;
-        };
-        Insert: {
-          id?: string;
-          portfolio_id: string;
-          type: TransactionType;
-          symbol?: string | null;
-          asset_class?: AssetClass | null;
-          quantity?: number;
-          price?: number;
-          fees?: number;
-          currency?: string;
-          executed_at?: string;
-          notes?: string | null;
-          created_at?: string;
-        };
-        Update: Partial<Database["public"]["Tables"]["transactions"]["Insert"]>;
-        Relationships: [
-          {
-            foreignKeyName: "transactions_portfolio_id_fkey";
-            columns: ["portfolio_id"];
-            isOneToOne: false;
-            referencedRelation: "portfolios";
-            referencedColumns: ["id"];
-          },
-        ];
-      };
-      asset_prices: {
-        Row: { symbol: string; price: number; currency: string; as_of: string };
-        Insert: { symbol: string; price: number; currency?: string; as_of?: string };
-        Update: Partial<Database["public"]["Tables"]["asset_prices"]["Insert"]>;
-        Relationships: [];
-      };
+      allowed_emails: Table<{ email: string }, "email">;
+      provider_connections: Table<ProviderConnectionRow, "client_id" | "consumer_key_ciphertext">;
+      accounts: Table<AccountRow, "display_name" | "source">;
+      account_snapshots: Table<AccountSnapshotRow, "account_id" | "as_of_date" | "total_value" | "source">;
+      positions: Table<PositionRow, "account_id" | "symbol" | "kind" | "units">;
+      cash_flows: Table<CashFlowRow, "account_id" | "flow_date" | "kind" | "external_txn_id">;
+      benchmark_prices: Table<{ symbol: string; price_date: string; adj_close: number }, "symbol" | "price_date" | "adj_close">;
+      risk_free_rates: Table<{ rate_date: string; annual_rate: number }, "rate_date" | "annual_rate">;
+      sync_runs: Table<SyncRunRow, "connection_id" | "status">;
     };
     Views: {
-      holdings: {
-        Row: {
-          portfolio_id: string;
-          symbol: string;
-          asset_class: AssetClass | null;
-          quantity: number;
-          average_cost: number;
-          last_price: number | null;
-          price_as_of: string | null;
-        };
+      provider_connections_public: {
+        Row: Omit<ProviderConnectionRow, "consumer_key_ciphertext">;
         Relationships: [];
       };
     };
-    Functions: Record<string, never>;
+    Functions: {
+      current_user_is_allowed: { Args: Record<string, never>; Returns: boolean };
+    };
     Enums: {
-      asset_class: AssetClass;
-      transaction_type: TransactionType;
+      account_type: AccountType;
+      account_source: AccountSource;
+      snapshot_source: SnapshotSource;
+      position_kind: PositionKind;
+      flow_kind: FlowKind;
+      flow_status: FlowStatus;
+      connection_status: ConnectionStatus;
     };
     CompositeTypes: Record<string, never>;
   };
@@ -113,5 +157,8 @@ export type Database = {
 
 export type Tables<T extends keyof Database["public"]["Tables"]> =
   Database["public"]["Tables"][T]["Row"];
+export type TablesInsert<T extends keyof Database["public"]["Tables"]> =
+  Database["public"]["Tables"][T]["Insert"];
 export type Views<T extends keyof Database["public"]["Views"]> =
   Database["public"]["Views"][T]["Row"];
+export type Enums<T extends keyof Database["public"]["Enums"]> = Database["public"]["Enums"][T];

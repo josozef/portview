@@ -1,0 +1,105 @@
+"use client";
+
+import { useMemo, useState } from "react";
+
+import { formatCurrency } from "@/lib/utils";
+
+export type ChartPoint = { date: string; value: number; estimated: boolean };
+
+const W = 800;
+const H = 240;
+/** "$250K", "$1.2M". Hand-rolled: compact Intl output differs between Node and browsers (hydration). */
+function compact(v: number): string {
+  const abs = Math.abs(v);
+  const [div, suffix] = abs >= 1e6 ? [1e6, "M"] : abs >= 1e3 ? [1e3, "K"] : [1, ""];
+  const n = Math.round((abs / div) * 10) / 10;
+  return `${v < 0 ? "-" : ""}$${n.toString()}${suffix}`;
+}
+const dateLabel = (d: string) =>
+  new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+
+function niceTicks(min: number, max: number, count = 4): number[] {
+  if (min === max) return [min];
+  const raw = (max - min) / count;
+  const mag = 10 ** Math.floor(Math.log10(raw));
+  const step = [1, 2, 2.5, 5, 10].map((m) => m * mag).find((s) => s >= raw) ?? raw;
+  const ticks: number[] = [];
+  for (let t = Math.ceil(min / step) * step; t <= max + 1e-9; t += step) ticks.push(t);
+  return ticks;
+}
+
+/** Single-series portfolio value line with a crosshair tooltip. */
+export function ValueChart({ points }: { points: ChartPoint[] }) {
+  const [hover, setHover] = useState<number | null>(null);
+
+  const geo = useMemo(() => {
+    const values = points.map((p) => p.value);
+    const lo = Math.min(...values);
+    const hi = Math.max(...values);
+    const pad = (hi - lo || Math.abs(hi) || 1) * 0.08;
+    const ticks = niceTicks(lo - pad, hi + pad);
+    const min = Math.min(lo - pad, ticks[0]);
+    const max = Math.max(hi + pad, ticks[ticks.length - 1]);
+    const x = (i: number) => (points.length === 1 ? W / 2 : (i / (points.length - 1)) * W);
+    const y = (v: number) => H - ((v - min) / (max - min)) * H;
+    const path = points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join("");
+    return { ticks, x, y, path };
+  }, [points]);
+
+  if (points.length < 2) {
+    return <p className="text-muted-foreground py-12 text-center text-sm">Not enough history to chart yet.</p>;
+  }
+
+  const active = hover === null ? null : points[hover];
+  const leftPct = hover === null ? 0 : (geo.x(hover) / W) * 100;
+
+  return (
+    <div className="flex flex-col gap-2">
+      <div className="relative ml-14 h-60">
+        {geo.ticks.map((t) => (
+          <div key={t} className="absolute inset-x-0 border-t border-border/60" style={{ top: `${(geo.y(t) / H) * 100}%` }}>
+            <span className="text-muted-foreground absolute -left-14 w-12 -translate-y-1/2 text-right text-xs tabular-nums">{compact(t)}</span>
+          </div>
+        ))}
+        <svg
+          viewBox={`0 0 ${W} ${H}`}
+          preserveAspectRatio="none"
+          className="absolute inset-0 h-full w-full overflow-visible"
+          role="img"
+          aria-label={`Portfolio value from ${dateLabel(points[0].date)} to ${dateLabel(points[points.length - 1].date)}`}
+          onPointerMove={(e) => {
+            const rect = e.currentTarget.getBoundingClientRect();
+            const ratio = Math.min(Math.max((e.clientX - rect.left) / rect.width, 0), 1);
+            setHover(Math.round(ratio * (points.length - 1)));
+          }}
+          onPointerLeave={() => setHover(null)}
+        >
+          <path d={geo.path} fill="none" stroke="var(--chart-1)" strokeWidth={2} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          {active && hover !== null && (
+            <line x1={geo.x(hover)} x2={geo.x(hover)} y1={0} y2={H} stroke="var(--muted-foreground)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+          )}
+        </svg>
+        {active && hover !== null && (
+          <>
+            <div
+              className="bg-background pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2"
+              style={{ left: `${leftPct}%`, top: `${(geo.y(active.value) / H) * 100}%`, borderColor: "var(--chart-1)" }}
+            />
+            <div
+              className="bg-popover text-popover-foreground pointer-events-none absolute top-0 z-10 rounded-md border px-2.5 py-1.5 text-xs shadow-sm"
+              style={leftPct > 60 ? { right: `${100 - leftPct + 1}%` } : { left: `${leftPct + 1}%` }}
+            >
+              <div className="text-muted-foreground">{dateLabel(active.date)}</div>
+              <div className="font-medium tabular-nums">{formatCurrency(active.value)}</div>
+              {active.estimated && <div className="text-muted-foreground">Estimated</div>}
+            </div>
+          </>
+        )}
+      </div>
+      <div className="text-muted-foreground ml-14 flex justify-between text-xs">
+        <span>{dateLabel(points[0].date)}</span>
+        <span>{dateLabel(points[points.length - 1].date)}</span>
+      </div>
+    </div>
+  );
+}
