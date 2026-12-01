@@ -35,10 +35,11 @@ npx tsc --noEmit
 
 ## Layout
 
-- `src/app/(app)/` — signed-in app pages sharing the sidebar shell (`dashboard`, `holdings`, `cash-flows`, `settings`). `/` redirects to `/dashboard`. `src/app/api/cron/sync` is the nightly job.
-- `src/components/layout/` — app shell and nav (`nav-items.ts` is the single list of nav links).
+- `src/app/(app)/` — signed-in app pages sharing the top-nav shell (`dashboard`, `holdings`, `cash-flows`, `settings`). `/` redirects to `/dashboard`. `src/app/api/cron/sync` is the nightly job.
+- `src/components/layout/` — app shell, top nav and avatar menu (`nav-items.ts` is the single list of nav links; Settings and Sign out live in `user-menu`). A page opts into full width by rendering an element with `data-wide`.
 - `src/lib/supabase/` — `client.ts` (Client Components), `server.ts` (Server Components / Server Functions / Route Handlers), `admin.ts` (service role; only after an explicit ownership check), `proxy.ts` (session refresh + allowlist, used by `src/proxy.ts`), `env.ts` (env vars + `isSupabaseConfigured`).
-- `src/lib/providers/` (SnapTrade), `src/lib/sync/` (sync engine), `src/lib/flows/` (flow classifier), `src/lib/performance/` (daily series + returns), `src/lib/market/` (benchmarks, risk-free), `src/lib/dashboard/`, `src/lib/allocation/`.
+- `src/lib/providers/` (SnapTrade), `src/lib/sync/` (sync engine), `src/lib/flows/` (flow classifier), `src/lib/performance/` (daily series + returns), `src/lib/market/` (benchmarks, risk-free), `src/lib/dashboard/`, `src/lib/allocation/`, `src/lib/holdings/` (rows, grouping by account/portfolio), `src/lib/dividends/` (yield, income, yearly totals).
+- Portfolio = `accounts.group_name` (labeled "Portfolio" in the UI). Dividends: received ones come from SnapTrade `DIVIDEND` transactions (`dividends` table); per-share history comes from Tiingo nightly (`dividend_events`, max 40 symbols/run, weekly per symbol).
 - `src/lib/data/` — shared Supabase queries.
 - `src/types/database.ts` — DB types; hand-written now, regenerate with `supabase gen types` once the project exists.
 - `supabase/migrations/` — SQL schema (source of truth). `supabase/seed.sql` — empty.
