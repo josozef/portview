@@ -2,7 +2,7 @@ import "server-only";
 
 import type { AdminClient } from "@/lib/supabase/admin";
 
-import type { FlowInput, PositionInput, SnapshotInput, SyncStore } from "./types";
+import type { DividendInput, FlowInput, PositionInput, SnapshotInput, SyncStore } from "./types";
 
 function check<T>(res: { data: T; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
@@ -28,6 +28,17 @@ export const flowRow = (f: FlowInput) => ({
   external_txn_id: f.externalTxnId,
   description: f.description,
   raw: f.raw,
+});
+
+const dividendRow = (d: DividendInput) => ({
+  account_id: d.accountId,
+  user_id: d.userId,
+  pay_date: d.payDate,
+  symbol: d.symbol,
+  amount: d.amount,
+  external_txn_id: d.externalTxnId,
+  description: d.description,
+  raw: d.raw,
 });
 
 export const positionRow = (accountId: string, p: PositionInput) => ({
@@ -97,6 +108,20 @@ export function createSupabaseSyncStore(db: AdminClient): SyncStore {
     async insertFlowsIfAbsent(rows) {
       if (!rows.length) return;
       check(await db.from("cash_flows").upsert(rows.map(flowRow), { onConflict: "account_id,external_txn_id", ignoreDuplicates: true }));
+    },
+
+    async insertDividendsIfAbsent(rows) {
+      if (!rows.length) return;
+      check(await db.from("dividends").upsert(rows.map(dividendRow), { onConflict: "account_id,external_txn_id", ignoreDuplicates: true }));
+    },
+
+    async dividendsLoadedAt(accountId) {
+      const data = check(await db.from("accounts").select("dividends_loaded_at").eq("id", accountId).maybeSingle());
+      return data?.dividends_loaded_at ?? null;
+    },
+
+    async markDividendsLoaded(accountId, at) {
+      check(await db.from("accounts").update({ dividends_loaded_at: at }).eq("id", accountId));
     },
 
     async hasSnapshotWithSource(accountId, source, before) {

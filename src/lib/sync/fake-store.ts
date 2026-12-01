@@ -1,5 +1,5 @@
 // In-memory SyncStore for tests.
-import type { AccountUpsert, FlowInput, PositionInput, SnapshotInput, SyncRunInput, SyncStore } from "./types";
+import type { AccountUpsert, DividendInput, FlowInput, PositionInput, SnapshotInput, SyncRunInput, SyncStore } from "./types";
 import type { ConnectionStatus } from "@/types/database";
 
 export class FakeStore implements SyncStore {
@@ -8,6 +8,8 @@ export class FakeStore implements SyncStore {
   positions = new Map<string, PositionInput[]>();
   flows = new Map<string, FlowInput>();
   runs: SyncRunInput[] = [];
+  dividends = new Map<string, DividendInput>();
+  dividendsLoaded = new Map<string, string>();
   connections = new Map<string, { status: ConnectionStatus; error: string | null; lastSyncedAt: string | null }>();
 
   private key(...parts: string[]) {
@@ -39,6 +41,18 @@ export class FakeStore implements SyncStore {
   }
   async insertFlowsIfAbsent(rows: FlowInput[]) {
     for (const f of rows) if (!this.flows.has(this.key(f.accountId, f.externalTxnId))) this.flows.set(this.key(f.accountId, f.externalTxnId), f);
+  }
+  async insertDividendsIfAbsent(rows: DividendInput[]) {
+    for (const d of rows) {
+      const k = this.key(d.accountId, d.externalTxnId);
+      if (!this.dividends.has(k)) this.dividends.set(k, d);
+    }
+  }
+  async dividendsLoadedAt(accountId: string) {
+    return this.dividendsLoaded.get(accountId) ?? null;
+  }
+  async markDividendsLoaded(accountId: string, at: string) {
+    this.dividendsLoaded.set(accountId, at);
   }
   async hasSnapshotWithSource(accountId: string, source: SnapshotInput["source"], before?: string) {
     return [...this.snapshots.values()].some((s) => s.accountId === accountId && s.source === source && (!before || s.asOfDate < before));
