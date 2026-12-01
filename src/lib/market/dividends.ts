@@ -44,6 +44,12 @@ export function selectStaleSymbols(held: string[], refreshed: Map<string, string
     .map((s) => s.symbol);
 }
 
+/** refreshed_at to store: now on success; on failure, a stamp that comes due again the next night instead of in a week. */
+export function refreshStamp(now: Date, failed: boolean): string {
+  const retryBackdate = (DIVIDEND_REFRESH_DAYS - 1) * 86_400_000 + 3_600_000;
+  return new Date(failed ? now.getTime() - retryBackdate : now.getTime()).toISOString();
+}
+
 function check<T>(res: { data: T; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
   return res.data;
@@ -68,16 +74,23 @@ export async function refreshDividendHistory(
     let lastError: string | null = null;
     try {
       const events = toDividendEvents(symbol, await fetcher(tiingoSymbol(symbol), start, apiKey));
-      check(await db.from("dividend_events").delete().eq("symbol", symbol).gte("ex_date", start));
+      // Write before deleting, so a failure part-way never leaves the symbol with no history.
       if (events.length) {
-        check(await db.from("dividend_events").insert(events.map((e) => ({ symbol, ex_date: e.exDate, amount_per_share: e.amountPerShare }))));
+        check(await db.from("dividend_events").upsert(
+          events.map((e) => ({ symbol, ex_date: e.exDate, amount_per_share: e.amountPerShare })),
+          { onConflict: "symbol,ex_date" },
+        ));
       }
+      const keep = events.map((e) => e.exDate);
+      let stale = db.from("dividend_events").delete().eq("symbol", symbol).gte("ex_date", start);
+      if (keep.length) stale = stale.not("ex_date", "in", `(${keep.join(",")})`);
+      check(await stale);
       refreshed++;
     } catch (e) {
       lastError = e instanceof Error ? e.message : String(e);
       failed++;
     }
-    check(await db.from("dividend_symbols").upsert({ symbol, refreshed_at: now.toISOString(), last_error: lastError }));
+    check(await db.from("dividend_symbols").upsert({ symbol, refreshed_at: refreshStamp(now, lastError !== null), last_error: lastError }));
   }
   return { refreshed, failed };
 }

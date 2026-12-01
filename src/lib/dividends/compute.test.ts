@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { addDays } from "@/lib/dates";
+
 import type { HoldingRow } from "@/lib/holdings/rows";
 import type { DividendEvent } from "@/lib/market/dividends";
 
@@ -36,14 +38,38 @@ describe("buildDividendRows", () => {
   });
 
   it.each([
-    [12, "Monthly"],
-    [4, "Quarterly"],
-    [2, "Semiannual"],
-    [1, "Annual"],
-    [3, "Irregular"],
-  ] as const)("labels %i payments a year %s", (count, label) => {
-    const events = Array.from({ length: count }, (_, i) => ev("KO", `2026-${String(i + 1).padStart(2, "0")}-10`, 0.1));
+    [30, "Monthly"],
+    [91, "Quarterly"],
+    [182, "Semiannual"],
+  ] as const)("labels payments %i days apart %s", (gap, label) => {
+    const events = [0, 1, 2, 3].map((i) => ev("KO", addDays("2026-11-20", -gap * i), 0.1));
     expect(buildDividendRows([holding({})], events, [], TODAY)[0].frequency).toBe(label);
+  });
+
+  it("labels a single payment in the lookback Annual", () => {
+    expect(buildDividendRows([holding({})], [ev("KO", "2026-05-01", 1)], [], TODAY)[0].frequency).toBe("Annual");
+  });
+
+  it("annualizes the last four quarterly payments even when only three fall in the past 365 days", () => {
+    // Last year's Q4 went ex 2025-11-28; this year's (2026-11-27) isn't loaded yet.
+    const events = ["2025-11-28", "2026-02-27", "2026-05-29", "2026-08-28"].map((d) => ev("KO", d, 0.25));
+    const [row] = buildDividendRows([holding({})], events, [], TODAY);
+    expect(row.annualPerShare).toBeCloseTo(1.0);
+    expect(row.frequency).toBe("Quarterly");
+  });
+
+  it("counts only four quarterly payments when five fall in the past 365 days", () => {
+    const events = ["2025-12-02", "2026-03-02", "2026-06-01", "2026-09-01", "2026-12-01"].map((d) => ev("KO", d, 0.25));
+    expect(buildDividendRows([holding({})], events, [], TODAY)[0].annualPerShare).toBeCloseTo(1.0);
+  });
+
+  it("treats a payer whose last dividend is over a year old as no longer paying", () => {
+    const events = ["2025-02-01", "2025-05-01", "2025-08-01", "2025-10-15"].map((d) => ev("KO", d, 0.25));
+    expect(buildDividendRows([holding({})], events, [], TODAY)[0].annualPerShare).toBeNull();
+  });
+
+  it("ignores ex-dates after today", () => {
+    expect(buildDividendRows([holding({})], [ev("KO", "2026-12-10", 1)], [], TODAY)[0].annualPerShare).toBeNull();
   });
 
   it("leaves dividend fields empty without history", () => {

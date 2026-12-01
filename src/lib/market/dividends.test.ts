@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { DIVIDEND_REFRESH_LIMIT, selectStaleSymbols, tiingoSymbol, toDividendEvents } from "./dividends";
+import { DIVIDEND_REFRESH_LIMIT, refreshStamp, selectStaleSymbols, tiingoSymbol, toDividendEvents } from "./dividends";
 
 describe("tiingoSymbol", () => {
   it("uses dashes for share classes", () => expect(tiingoSymbol("BRK.B")).toBe("brk-b"));
@@ -47,5 +47,15 @@ describe("selectStaleSymbols", () => {
     const picked = selectStaleSymbols([...held, ...held], new Map(), now, DIVIDEND_REFRESH_LIMIT);
     expect(picked).toHaveLength(40);
     expect(new Set(picked).size).toBe(40);
+  });
+});
+
+describe("refreshStamp", () => {
+  const now = new Date("2026-12-01T10:00:00Z");
+  it("stamps a successful refresh with now", () => expect(refreshStamp(now, false)).toBe("2026-12-01T10:00:00.000Z"));
+  it("stamps a failed refresh so it is due again the next night", () => {
+    const stamp = refreshStamp(now, true);
+    expect(selectStaleSymbols(["X"], new Map([["X", stamp]]), new Date("2026-12-02T10:00:00Z"), 40)).toEqual(["X"]);
+    expect(selectStaleSymbols(["X"], new Map([["X", stamp]]), now, 40)).toEqual([]);
   });
 });

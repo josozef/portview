@@ -1,7 +1,7 @@
 import "server-only";
 
 import { addDays } from "@/lib/dates";
-import type { ReceivedDividend } from "@/lib/dividends/compute";
+import { DIVIDEND_LOOKBACK_DAYS, type ReceivedDividend } from "@/lib/dividends/compute";
 import type { DividendEvent } from "@/lib/market/dividends";
 import { createClient } from "@/lib/supabase/server";
 
@@ -16,7 +16,7 @@ export async function loadDividendData(
 ): Promise<{ events: DividendEvent[]; received: ReceivedDividend[]; refreshedAt: string | null }> {
   const lastYearStart = `${Number(today.slice(0, 4)) - 1}-01-01`;
   const [events, received, refreshed] = await Promise.all([
-    supabase.from("dividend_events").select("*").in("symbol", symbols).gte("ex_date", addDays(today, -730)),
+    supabase.from("dividend_events").select("*").in("symbol", symbols).gte("ex_date", addDays(today, -DIVIDEND_LOOKBACK_DAYS)),
     supabase.from("dividends").select("account_id, symbol, pay_date, amount").in("account_id", accountIds).gte("pay_date", lastYearStart),
     supabase.from("dividend_symbols").select("refreshed_at").in("symbol", symbols).order("refreshed_at", { ascending: false, nullsFirst: false }).limit(1),
   ]);
