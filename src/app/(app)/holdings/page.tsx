@@ -150,9 +150,8 @@ async function Holdings({ searchParams }: { searchParams: Promise<Search> }) {
 }
 
 export default function HoldingsPage({ searchParams }: { searchParams: Promise<Search> }) {
-  // data-wide sits outside Suspense so the page is full width from the first paint.
   return (
-    <div data-wide>
+    <>
       <PageHeader title="Holdings" description="Current positions across your accounts." />
       <SetupNotice />
       {isSupabaseConfigured ? (
@@ -162,6 +161,6 @@ export default function HoldingsPage({ searchParams }: { searchParams: Promise<S
       ) : (
         <EmptyState />
       )}
-    </div>
+    </>
   );
 }

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { LineChart } from "lucide-react";
 
+import { MainContainer } from "./main-container";
 import { TopNav } from "./top-nav";
 import { UserMenu, UserMenuFallback } from "./user-menu";
 
@@ -33,10 +34,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
       </header>
 
       <main className="flex-1 overflow-x-hidden">
-        {/* Pages opt into full width by rendering an element with `data-wide`. */}
-        <div className="mx-auto w-full max-w-6xl p-4 has-[[data-wide]]:max-w-none md:p-8 md:has-[[data-wide]]:px-6">
-          {children}
-        </div>
+        <MainContainer>{children}</MainContainer>
       </main>
     </div>
   );
