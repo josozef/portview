@@ -3,13 +3,17 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { EmptyState } from "@/components/empty-state";
+import { DividendSummary } from "@/components/holdings/dividend-summary";
+import { DividendsTable } from "@/components/holdings/dividends-table";
 import { HoldingsTable, type GroupHeader } from "@/components/holdings/holdings-table";
 import { PageHeader } from "@/components/page-header";
 import { SegmentedLinks } from "@/components/segmented-links";
 import { SetupNotice } from "@/components/setup-notice";
 import { Card, CardContent } from "@/components/ui/card";
 import { etToday } from "@/lib/dates";
+import { loadDividendData } from "@/lib/data/dividends";
 import { includedTotal, loadAccounts, loadLatestSnapshots } from "@/lib/data/queries";
+import { buildDividendRows, parseDividendSort, sortDividendRows, yearTotals, type DividendSort } from "@/lib/dividends/compute";
 import { groupRows, parseGroupBy, parseView, type GroupBy, type HoldingsView } from "@/lib/holdings/groups";
 import { buildHoldingRows } from "@/lib/holdings/rows";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -64,12 +68,49 @@ async function Holdings({ searchParams }: { searchParams: Promise<Search> }) {
     }
     return formatCurrency(valueOf(accountIds));
   };
-  const groups: GroupHeader[] = groupRows(rows, visible, state.group).map((g) => ({
-    key: g.key,
-    label: g.label,
-    detail: detailFor(g.accountIds),
-    rows: g.rows,
-  }));
+  const toHeaders = <R extends { accountId: string; marketValue: number | null }>(list: R[]): GroupHeader<R>[] =>
+    groupRows(list, visible, state.group).map((g) => ({ key: g.key, label: g.label, detail: detailFor(g.accountIds), rows: g.rows }));
+
+  let body: React.ReactNode;
+  if (state.view === "dividends") {
+    const sort = parseDividendSort(state.sort);
+    const { events, received, refreshedAt } = await loadDividendData(
+      supabase,
+      visible.map((a) => a.id),
+      [...new Set(rows.map((r) => r.symbol))],
+      today,
+    );
+    const dividendRows = buildDividendRows(rows, events, received, today);
+    const groups = toHeaders(dividendRows).map((g) => ({ ...g, rows: sortDividendRows(g.rows, sort) }));
+    body = (
+      <>
+        <DividendSummary totals={yearTotals(dividendRows, events, received, today)} />
+        <Card>
+          <CardContent>
+            <DividendsTable
+              groups={groups}
+              showAccount={state.group !== "account"}
+              showGroupHeaders={state.group !== "none"}
+              sort={sort}
+              sortHref={(s: DividendSort) => hrefWith(state, { sort: s === "income" ? undefined : s })}
+            />
+          </CardContent>
+        </Card>
+        <p className="text-muted-foreground text-xs">
+          Estimates assume current shares and the last 12 months of payouts.{" "}
+          {refreshedAt ? `Dividend data refreshed ${refreshedAt.slice(0, 10)}.` : "Dividend data not yet loaded; it refreshes nightly."}
+        </p>
+      </>
+    );
+  } else {
+    body = (
+      <Card>
+        <CardContent>
+          <HoldingsTable groups={toHeaders(rows)} showAccount={state.group !== "account"} showGroupHeaders={state.group !== "none"} />
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <div className="flex flex-col gap-4">
@@ -103,15 +144,7 @@ async function Holdings({ searchParams }: { searchParams: Promise<Search> }) {
         </div>
       </div>
 
-      {state.view === "dividends" ? (
-        <p className="text-muted-foreground text-sm">Dividends view coming soon.</p>
-      ) : (
-        <Card>
-          <CardContent>
-            <HoldingsTable groups={groups} showAccount={state.group !== "account"} showGroupHeaders={state.group !== "none"} />
-          </CardContent>
-        </Card>
-      )}
+      {body}
     </div>
   );
 }
