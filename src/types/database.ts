@@ -63,6 +63,7 @@ type AccountRow = {
   linked_account_id: string | null;
   first_tracked_on: string | null;
   archived_at: string | null;
+  dividends_loaded_at: string | null;
   created_at: string;
 };
 
@@ -95,6 +96,19 @@ type PositionRow = {
   strike: number | null;
   expiration_date: string | null;
   raw: unknown;
+};
+
+type DividendRow = {
+  id: string;
+  account_id: string;
+  user_id: string;
+  pay_date: string;
+  symbol: string;
+  amount: number;
+  external_txn_id: string;
+  description: string | null;
+  raw: unknown;
+  created_at: string;
 };
 
 type CashFlowRow = {
@@ -130,6 +144,9 @@ export type Database = {
       positions: Table<PositionRow, "account_id" | "symbol" | "kind" | "units">;
       cash_flows: Table<CashFlowRow, "account_id" | "flow_date" | "kind" | "external_txn_id">;
       benchmark_prices: Table<{ symbol: string; price_date: string; adj_close: number }, "symbol" | "price_date" | "adj_close">;
+      dividends: Table<DividendRow, "account_id" | "pay_date" | "symbol" | "amount" | "external_txn_id">;
+      dividend_events: Table<{ symbol: string; ex_date: string; amount_per_share: number }, "symbol" | "ex_date" | "amount_per_share">;
+      dividend_symbols: Table<{ symbol: string; refreshed_at: string | null; last_error: string | null }, "symbol">;
       risk_free_rates: Table<{ rate_date: string; annual_rate: number }, "rate_date" | "annual_rate">;
       sync_runs: Table<SyncRunRow, "connection_id" | "status">;
     };

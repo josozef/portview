@@ -38,6 +38,17 @@ export type FlowInput = {
   raw: unknown;
 };
 
+export type DividendInput = {
+  accountId: string;
+  userId: string;
+  payDate: string;
+  symbol: string;
+  amount: number;
+  externalTxnId: string;
+  description: string | null;
+  raw: unknown;
+};
+
 export type SyncRunInput = {
   connectionId: string;
   startedAt: string;
@@ -66,6 +77,11 @@ export interface SyncStore {
   replacePositions(accountId: string, rows: PositionInput[]): Promise<void>;
   /** Insert flows; an existing (accountId, externalTxnId) is left untouched so reviews survive re-syncs. */
   insertFlowsIfAbsent(rows: FlowInput[]): Promise<void>;
+  /** Insert dividends; an existing (accountId, externalTxnId) is left untouched. */
+  insertDividendsIfAbsent(rows: DividendInput[]): Promise<void>;
+  /** When the account's dividend history was first loaded, or null. */
+  dividendsLoadedAt(accountId: string): Promise<string | null>;
+  markDividendsLoaded(accountId: string, at: string): Promise<void>;
   /** Whether the account has a snapshot from `source` (only dates before `before`, if given). */
   hasSnapshotWithSource(accountId: string, source: SnapshotInput["source"], before?: string): Promise<boolean>;
   /** Earliest as_of_date with a snapshot from `source`, or null. */

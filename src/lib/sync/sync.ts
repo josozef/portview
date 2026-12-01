@@ -1,8 +1,8 @@
 import { classifyTransaction } from "@/lib/flows/classify";
 import { addDays, isWeekend, marketDate } from "@/lib/dates";
-import type { PortfolioProvider, ProviderPosition } from "@/lib/providers/types";
+import type { PortfolioProvider, ProviderPosition, ProviderTransaction } from "@/lib/providers/types";
 
-import type { FlowInput, PositionInput, SnapshotInput, SyncResult, SyncStore } from "./types";
+import type { DividendInput, FlowInput, PositionInput, SnapshotInput, SyncResult, SyncStore } from "./types";
 
 const OVERLAP_DAYS = 7; // re-read recent transactions to catch late postings
 const SANITY_TOLERANCE = 0.02;
@@ -26,6 +26,15 @@ export function toPositionInput(p: ProviderPosition): PositionInput {
     strike: p.strike ?? null,
     expirationDate: p.expirationDate ?? null,
     raw: p.raw,
+  };
+}
+
+/** A broker DIVIDEND transaction as a received dividend; null for anything else (REI is the reinvestment leg). */
+export function toDividendInput(t: ProviderTransaction, accountId: string, userId: string): DividendInput | null {
+  if (t.type.toUpperCase() !== "DIVIDEND" || !t.symbol || t.amount === null) return null;
+  return {
+    accountId, userId, payDate: t.date, symbol: t.symbol, amount: t.amount,
+    externalTxnId: t.externalId, description: t.description, raw: t.raw,
   };
 }
 
@@ -109,8 +118,13 @@ export async function syncConnection(args: {
 
       // Fetch everything before writing anything, so a failure mid-account leaves no
       // snapshot without its flows (spec review focus #4).
-      const since = historyStart
+      const flowsSince = historyStart
         ?? (lastSynced ? addDays(lastSynced.slice(0, 10), -OVERLAP_DAYS) : addDays(asOfDate, -DEFAULT_LOOKBACK_DAYS));
+      // Dividends were discarded before they were stored: read the full lookback once per account.
+      // Only dividends use the wider window; flows keep their own.
+      const dividendsLoaded = await store.dividendsLoadedAt(accountId);
+      const fullLookback = addDays(asOfDate, -DEFAULT_LOOKBACK_DAYS);
+      const since = !dividendsLoaded && fullLookback < flowsSince ? fullLookback : flowsSince;
       const transactions = await provider.getTransactions(account.externalId, since);
 
       if (historyRows.length) {
@@ -131,6 +145,7 @@ export async function syncConnection(args: {
       const flows: FlowInput[] = [];
       const sweeps: FlowInput[] = [];
       for (const t of transactions) {
+        if (t.date < flowsSince) continue;
         const c = classifyTransaction(t, (symbol) => priceBySymbol.get(symbol) ?? null);
         if (!c) continue;
         const row: FlowInput = {
@@ -141,6 +156,11 @@ export async function syncConnection(args: {
         if (c.isFuturesSweep) sweeps.push(row);
       }
       await store.insertFlowsIfAbsent(flows);
+      const dividends = transactions
+        .map((t) => toDividendInput(t, accountId, connection.userId))
+        .filter((d): d is DividendInput => d !== null);
+      if (dividends.length) await store.insertDividendsIfAbsent(dividends);
+      if (!dividendsLoaded) await store.markDividendsLoaded(accountId, startedAt);
       if (sweeps.length) await mirrorFuturesSweeps(store, accountId, sweeps);
       accountsSynced++;
     }

@@ -4,6 +4,7 @@ export type HoldingRow = {
   id: string;
   accountId: string;
   accountName: string;
+  portfolio: string | null;
   symbol: string;
   description: string | null;
   kind: PositionKind;
@@ -17,7 +18,7 @@ export type HoldingRow = {
   option?: { underlying: string | null; type: "call" | "put" | null; strike: number | null; expiration: string | null; dte: number | null };
 };
 
-type AccountLite = Pick<Tables<"accounts">, "id" | "display_name" | "include_in_totals" | "archived_at">;
+type AccountLite = Pick<Tables<"accounts">, "id" | "display_name" | "include_in_totals" | "archived_at" | "group_name">;
 
 const DAY_MS = 86_400_000;
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
@@ -39,6 +40,7 @@ export function buildHoldingRows(
         id: p.id,
         accountId: p.account_id,
         accountName: visible.get(p.account_id)!.display_name,
+        portfolio: visible.get(p.account_id)!.group_name,
         symbol: p.symbol,
         description: p.description,
         kind: p.kind,

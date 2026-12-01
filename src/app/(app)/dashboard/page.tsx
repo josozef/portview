@@ -1,5 +1,4 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 
 import { Allocation } from "@/components/dashboard/allocation";
@@ -8,6 +7,7 @@ import { ReturnsTable } from "@/components/dashboard/returns-table";
 import { ValueChart } from "@/components/dashboard/value-chart";
 import { EmptyState } from "@/components/empty-state";
 import { PageHeader } from "@/components/page-header";
+import { SegmentedLinks } from "@/components/segmented-links";
 import { SetupNotice } from "@/components/setup-notice";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { CHART_RANGES, chartPoints, type ChartRange } from "@/lib/dashboard/compute";
@@ -29,21 +29,6 @@ function hrefWith(current: Search, patch: Search): string {
   return qs ? `/dashboard?${qs}` : "/dashboard";
 }
 
-function Pill({ href, active, children }: { href: string; active: boolean; children: React.ReactNode }) {
-  return (
-    <Link
-      href={href}
-      aria-current={active ? "page" : undefined}
-      className={cn(
-        "rounded-md px-2.5 py-1 text-sm",
-        active ? "bg-secondary text-secondary-foreground font-medium" : "text-muted-foreground hover:text-foreground",
-      )}
-    >
-      {children}
-    </Link>
-  );
-}
-
 async function Dashboard({ searchParams }: { searchParams: Promise<Search> }) {
   const search = await searchParams;
   const range: ChartRange = CHART_RANGES.some((r) => r.id === search.range) ? (search.range as ChartRange) : "ytd";
@@ -58,16 +43,13 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Search> }) {
   return (
     <div className="flex flex-col gap-6">
       {data.groups.length > 0 && (
-        <nav aria-label="Account group" className="flex flex-wrap gap-1">
-          <Pill href={hrefWith(search, { group: undefined })} active={!search.group}>
-            All
-          </Pill>
-          {data.groups.map((g) => (
-            <Pill key={g} href={hrefWith(search, { group: g })} active={search.group === g}>
-              {g}
-            </Pill>
-          ))}
-        </nav>
+        <SegmentedLinks
+          label="Portfolio"
+          options={[
+            { href: hrefWith(search, { group: undefined }), label: "All", active: !search.group },
+            ...data.groups.map((g) => ({ href: hrefWith(search, { group: g }), label: g, active: search.group === g })),
+          ]}
+        />
       )}
 
       <Banners
@@ -112,13 +94,10 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Search> }) {
       <Card>
         <CardHeader className="flex flex-row items-center justify-between gap-4">
           <CardTitle>Portfolio value</CardTitle>
-          <div className="flex gap-1" role="group" aria-label="Chart range">
-            {CHART_RANGES.map((r) => (
-              <Pill key={r.id} href={hrefWith(search, { range: r.id })} active={range === r.id}>
-                {r.label}
-              </Pill>
-            ))}
-          </div>
+          <SegmentedLinks
+            label="Chart range"
+            options={CHART_RANGES.map((r) => ({ href: hrefWith(search, { range: r.id }), label: r.label, active: range === r.id }))}
+          />
         </CardHeader>
         <CardContent>
           <ValueChart points={chart} />

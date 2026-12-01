@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { PortfolioProvider, ProviderAccount, ProviderPosition, ProviderTransaction, ValuePoint } from "@/lib/providers/types";
 
 import { FakeStore } from "./fake-store";
-import { mirrorFuturesSweeps, syncAll, syncConnection } from "./sync";
+import { mirrorFuturesSweeps, syncAll, syncConnection, toDividendInput } from "./sync";
 
 const NOW = new Date("2026-12-01T10:30:00Z"); // market date 2026-11-30
 const conn = { id: "c1", userId: "u1" };
@@ -20,6 +20,7 @@ function fakeProvider(opts: {
   history?: ValuePoint[] | null;
   fail?: boolean;
   failTransactions?: boolean;
+  sinceCalls?: string[];
 }): PortfolioProvider {
   const fail = () => {
     if (opts.fail) throw new Error("Connection disabled by brokerage");
@@ -38,7 +39,8 @@ function fakeProvider(opts: {
     async getBalances() {
       return [{ cash: opts.cash ?? 10_000, currency: "USD" }];
     },
-    async getTransactions() {
+    async getTransactions(_id, since) {
+      opts.sinceCalls?.push(since);
       if (opts.failTransactions) throw new Error("Rate limited");
       return opts.transactions ?? [];
     },
@@ -241,5 +243,66 @@ describe("syncAll", () => {
     });
     expect(results.map((r) => r.ok)).toEqual([false, true]);
     expect(results[0].error).toContain("db down");
+  });
+});
+
+const txn = (t: Partial<ProviderTransaction>): ProviderTransaction => ({
+  externalId: "t1", date: "2026-11-05", type: "DIVIDEND", description: "DIVIDEND RECEIVED", amount: 184.72,
+  units: 0, price: null, symbol: "STOT", instrumentKind: "etf", raw: {}, ...t,
+});
+
+describe("toDividendInput", () => {
+  it("maps a DIVIDEND transaction", () => {
+    expect(toDividendInput(txn({}), "a1", "u1")).toMatchObject({
+      accountId: "a1", userId: "u1", payDate: "2026-11-05", amount: 184.72, symbol: "STOT", externalTxnId: "t1",
+    });
+  });
+  it.each([
+    ["a reinvestment", txn({ type: "REI", amount: -184.72 })],
+    ["a buy", txn({ type: "BUY" })],
+    ["a dividend with no symbol", txn({ symbol: null })],
+    ["a dividend with no amount", txn({ amount: null })],
+  ])("ignores %s", (_label, t) => expect(toDividendInput(t, "a1", "u1")).toBeNull());
+});
+
+describe("dividend history", () => {
+  const priorSync = () => {
+    const store = new FakeStore();
+    store.connections.set("c1", { status: "active", error: null, lastSyncedAt: "2026-11-28T10:00:00Z" });
+    return store;
+  };
+
+  it("reloads 730 days of transactions the first time, stores dividends, and marks the account loaded", async () => {
+    const store = priorSync();
+    const sinceCalls: string[] = [];
+    await syncConnection({ store, provider: fakeProvider({ transactions: [txn({})], sinceCalls }), connection: conn, now: NOW, backfill: false });
+    expect(sinceCalls).toEqual(["2024-11-30"]);
+    expect([...store.dividends.values()]).toHaveLength(1);
+    expect(await store.dividendsLoadedAt("acct-e1")).toBe(NOW.toISOString());
+  });
+
+  it("uses the normal incremental window once loaded and doesn't duplicate dividends", async () => {
+    const store = priorSync();
+    const provider = fakeProvider({ transactions: [txn({})] });
+    await syncConnection({ store, provider, connection: conn, now: NOW, backfill: false });
+    const sinceCalls: string[] = [];
+    await syncConnection({ store, provider: fakeProvider({ transactions: [txn({})], sinceCalls }), connection: conn, now: NOW, backfill: false });
+    expect(sinceCalls).toEqual(["2026-11-24"]); // last synced (now) minus the 7-day overlap
+    expect([...store.dividends.values()]).toHaveLength(1);
+  });
+
+  it("only records cash flows from the normal window during the reload", async () => {
+    const store = priorSync();
+    const old = txn({ externalId: "dep-old", type: "DEPOSIT", date: "2025-06-01", amount: 500, symbol: null, instrumentKind: null, description: "ACH DEPOSIT" });
+    const recent = txn({ externalId: "dep-new", type: "DEPOSIT", date: "2026-11-25", amount: 700, symbol: null, instrumentKind: null, description: "ACH DEPOSIT" });
+    await syncConnection({ store, provider: fakeProvider({ transactions: [old, recent, txn({ date: "2025-06-02" })] }), connection: conn, now: NOW, backfill: false });
+    expect([...store.flows.values()].map((f) => f.externalTxnId)).toEqual(["dep-new"]);
+    expect([...store.dividends.values()]).toHaveLength(1);
+  });
+
+  it("leaves the account unloaded when fetching transactions fails", async () => {
+    const store = priorSync();
+    await syncConnection({ store, provider: fakeProvider({ failTransactions: true }), connection: conn, now: NOW, backfill: false });
+    expect(await store.dividendsLoadedAt("acct-e1")).toBeNull();
   });
 });
