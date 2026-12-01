@@ -35,7 +35,7 @@ export function ManualAccountForm({ brokerageAccounts }: { brokerageAccounts: { 
         </select>
       </div>
       <div className="flex flex-col gap-2">
-        <Label htmlFor="manual-group">Group</Label>
+        <Label htmlFor="manual-group">Portfolio</Label>
         <Input id="manual-group" name="group_name" placeholder="e.g. Risky" maxLength={50} list="account-groups" />
       </div>
       {type === "futures" && brokerageAccounts.length > 0 && (

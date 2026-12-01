@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { groupRows, parseGroupBy, UNASSIGNED } from "./groups";
+import { groupRows, parseGroupBy, parseView, sumOrNull, UNASSIGNED } from "./groups";
 
 const accounts = [
   { id: "a1", display_name: "Fid 1", group_name: "Safe" },
@@ -46,4 +46,15 @@ describe("groupRows", () => {
     expect(groups.map((g) => g.key)).toEqual(["a1", "a2", "a3", "a4"]);
     expect(groups.find((g) => g.key === "a3")!.rows).toEqual([]);
   });
+});
+
+describe("parseView", () => {
+  it.each([undefined, "flat", "x", "detailed"])("treats %s as detailed", (v) => expect(parseView(v)).toBe("detailed"));
+  it("accepts dividends", () => expect(parseView("dividends")).toBe("dividends"));
+});
+
+describe("sumOrNull", () => {
+  it("sums present values", () => expect(sumOrNull([1, null, 2.5])).toBe(3.5));
+  it("is null when every value is missing", () => expect(sumOrNull([null, null])).toBeNull());
+  it("is null for no values", () => expect(sumOrNull([])).toBeNull());
 });

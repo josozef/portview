@@ -35,3 +35,15 @@ export function groupRows<R extends Groupable>(rows: R[], accounts: GroupAccount
     return size(y.rows) - size(x.rows);
   });
 }
+
+export type HoldingsView = "detailed" | "dividends";
+
+export function parseView(v: string | undefined): HoldingsView {
+  return v === "dividends" ? "dividends" : "detailed";
+}
+
+/** Sum of the non-null values, or null when every value is null. */
+export function sumOrNull(values: (number | null)[]): number | null {
+  const present = values.filter((v): v is number => v !== null);
+  return present.length ? present.reduce((a, b) => a + b, 0) : null;
+}

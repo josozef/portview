@@ -1,11 +1,14 @@
+import { Fragment } from "react";
+
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { sumOrNull } from "@/lib/holdings/groups";
 import type { HoldingRow } from "@/lib/holdings/rows";
 import { cn, formatCurrency, formatPercent } from "@/lib/utils";
 
 const units = new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 });
 const tone = (v: number | null) => (v === null || v === 0 ? undefined : v > 0 ? "text-gain" : "text-loss");
 
-function Instrument({ row }: { row: HoldingRow }) {
+export function Instrument({ row }: { row: HoldingRow }) {
   if (row.option) {
     const o = row.option;
     return (
@@ -27,7 +30,60 @@ function Instrument({ row }: { row: HoldingRow }) {
   );
 }
 
-export function HoldingsTable({ rows, showAccount }: { rows: HoldingRow[]; showAccount: boolean }) {
+export type GroupHeader<R = HoldingRow> = { key: string; label: string; detail: string | null; rows: R[] };
+
+const money = (v: number | null) => (v === null ? "—" : formatCurrency(v));
+
+function GroupHeaderRow({ group, showAccount }: { group: GroupHeader; showAccount: boolean }) {
+  const mv = sumOrNull(group.rows.map((r) => r.marketValue));
+  const cost = sumOrNull(group.rows.map((r) => r.costBasis));
+  const unrealized = sumOrNull(group.rows.map((r) => r.unrealized));
+  const weight = group.rows.reduce((s, r) => s + r.weight, 0);
+  return (
+    <TableRow className="bg-muted/50 hover:bg-muted/50 font-medium">
+      <TableCell colSpan={showAccount ? 2 : 1}>
+        {group.label}
+        {group.detail && <span className="text-muted-foreground ml-2 text-xs font-normal tabular-nums">{group.detail}</span>}
+      </TableCell>
+      <TableCell colSpan={2} />
+      <TableCell className="text-right tabular-nums">{money(mv)}</TableCell>
+      <TableCell className="text-right tabular-nums">{money(cost)}</TableCell>
+      <TableCell className={cn("text-right tabular-nums", tone(unrealized))}>{money(unrealized)}</TableCell>
+      <TableCell className="text-right tabular-nums">{formatPercent(weight).replace("+", "")}</TableCell>
+    </TableRow>
+  );
+}
+
+function HoldingRowCells({ r, showAccount }: { r: HoldingRow; showAccount: boolean }) {
+  return (
+    <TableRow>
+      <TableCell>
+        <Instrument row={r} />
+      </TableCell>
+      {showAccount && <TableCell className="text-muted-foreground">{r.accountName}</TableCell>}
+      <TableCell className={cn("text-right tabular-nums", r.units < 0 && "text-loss")}>{units.format(r.units)}</TableCell>
+      <TableCell className="text-right tabular-nums">{money(r.price)}</TableCell>
+      <TableCell className="text-right tabular-nums">{money(r.marketValue)}</TableCell>
+      <TableCell className="text-right tabular-nums">{money(r.costBasis)}</TableCell>
+      <TableCell className={cn("text-right tabular-nums", tone(r.unrealized))}>
+        {money(r.unrealized)}
+        {r.unrealizedPct !== null && <div className="text-xs">{formatPercent(r.unrealizedPct)}</div>}
+      </TableCell>
+      <TableCell className="text-right tabular-nums">{formatPercent(r.weight).replace("+", "")}</TableCell>
+    </TableRow>
+  );
+}
+
+export function HoldingsTable({
+  groups,
+  showAccount,
+  showGroupHeaders,
+}: {
+  groups: GroupHeader[];
+  showAccount: boolean;
+  showGroupHeaders: boolean;
+}) {
+  const columns = showAccount ? 8 : 7;
   return (
     <Table>
       <TableHeader>
@@ -43,22 +99,19 @@ export function HoldingsTable({ rows, showAccount }: { rows: HoldingRow[]; showA
         </TableRow>
       </TableHeader>
       <TableBody>
-        {rows.map((r) => (
-          <TableRow key={r.id}>
-            <TableCell>
-              <Instrument row={r} />
-            </TableCell>
-            {showAccount && <TableCell className="text-muted-foreground">{r.accountName}</TableCell>}
-            <TableCell className={cn("text-right tabular-nums", r.units < 0 && "text-loss")}>{units.format(r.units)}</TableCell>
-            <TableCell className="text-right tabular-nums">{r.price === null ? "—" : formatCurrency(r.price)}</TableCell>
-            <TableCell className="text-right tabular-nums">{r.marketValue === null ? "—" : formatCurrency(r.marketValue)}</TableCell>
-            <TableCell className="text-right tabular-nums">{r.costBasis === null ? "—" : formatCurrency(r.costBasis)}</TableCell>
-            <TableCell className={cn("text-right tabular-nums", tone(r.unrealized))}>
-              {r.unrealized === null ? "—" : formatCurrency(r.unrealized)}
-              {r.unrealizedPct !== null && <div className="text-xs">{formatPercent(r.unrealizedPct)}</div>}
-            </TableCell>
-            <TableCell className="text-right tabular-nums">{formatPercent(r.weight).replace("+", "")}</TableCell>
-          </TableRow>
+        {groups.map((g) => (
+          <Fragment key={g.key}>
+            {showGroupHeaders && <GroupHeaderRow group={g} showAccount={showAccount} />}
+            {g.rows.length ? (
+              g.rows.map((r) => <HoldingRowCells key={r.id} r={r} showAccount={showAccount} />)
+            ) : (
+              <TableRow>
+                <TableCell colSpan={columns} className="text-muted-foreground text-sm">
+                  No positions.
+                </TableCell>
+              </TableRow>
+            )}
+          </Fragment>
         ))}
       </TableBody>
     </Table>

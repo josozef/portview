@@ -27,9 +27,9 @@ export function AccountsList({ accounts, startValueDate }: { accounts: Tables<"a
             <Input
               name="group_name"
               defaultValue={a.group_name ?? ""}
-              placeholder="Group (e.g. Safe, Risky)"
+              placeholder="Portfolio (e.g. Safe, Risky)"
               list="account-groups"
-              aria-label="Group"
+              aria-label="Portfolio"
               className="h-8 sm:w-44"
             />
             <label className="flex items-center gap-2 text-sm">
