@@ -1,7 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-import { routeFor } from "@/lib/auth/paths";
+import { routeFor, shouldCheckAllowlist } from "@/lib/auth/paths";
 
 import { isSupabaseConfigured, supabasePublishableKey, supabaseUrl } from "./env";
 
@@ -40,8 +40,12 @@ export async function updateSession(request: NextRequest) {
 
   let allowed: boolean | null = null;
   if (signedIn) {
-    const { data: ok, error } = await supabase.rpc("current_user_is_allowed");
-    allowed = error ? null : ok === true;
+    if (shouldCheckAllowlist({ method: request.method, isRsc: request.headers.get("rsc") === "1" })) {
+      const { data: ok, error } = await supabase.rpc("current_user_is_allowed");
+      allowed = error ? null : ok === true;
+    } else {
+      allowed = true; // checked on the last full page load or action
+    }
   }
 
   const decision = routeFor({ pathname, signedIn, allowed });

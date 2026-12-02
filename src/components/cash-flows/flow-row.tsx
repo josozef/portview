@@ -1,6 +1,6 @@
 import { confirmFlow, editFlow, ignoreFlow } from "@/app/(app)/cash-flows/actions";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/submit-button";
 import { Input } from "@/components/ui/input";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { Tables } from "@/types/database";
@@ -46,21 +46,21 @@ export function FlowRow({ flow, accountName }: { flow: Tables<"cash_flows">; acc
           <Input name="flow_date" type="date" defaultValue={flow.flow_date} className="h-8 w-40" aria-label="Date" />
           <Input name="amount" inputMode="decimal" defaultValue={amount ?? ""} placeholder="Amount (+ in, − out)" className="h-8 w-40" aria-label="Amount" required />
           <FlowKindSelect defaultValue={flow.kind} />
-          <Button type="submit" size="sm" variant="outline">
+          <SubmitButton size="sm" variant="outline" pendingLabel="Saving…" doneLabel="Saved">
             Save
-          </Button>
+          </SubmitButton>
         </form>
         {amount !== null && (
           <form action={confirmFlow.bind(null, flow.id)}>
-            <Button type="submit" size="sm" variant="ghost">
+            <SubmitButton size="sm" variant="ghost" pendingLabel="Confirming…">
               Looks right
-            </Button>
+            </SubmitButton>
           </form>
         )}
         <form action={ignoreFlow.bind(null, flow.id)}>
-          <Button type="submit" size="sm" variant="ghost">
+          <SubmitButton size="sm" variant="ghost" pendingLabel="Removing…">
             Not a cash flow
-          </Button>
+          </SubmitButton>
         </form>
       </div>
     </li>

@@ -1,5 +1,7 @@
 import Link from "next/link";
 
+import { LinkPending } from "@/components/link-pending";
+import { pendingLinkClass } from "@/components/link-pending-class";
 import { cn } from "@/lib/utils";
 
 export type SegmentOption = { href: string; label: string; active: boolean };
@@ -15,10 +17,12 @@ export function SegmentedLinks({ label, options, className }: { label: string; o
           aria-current={o.active ? "page" : undefined}
           className={cn(
             "rounded-md px-2.5 py-1 text-sm",
+            pendingLinkClass,
             o.active ? "bg-secondary text-secondary-foreground font-medium" : "text-muted-foreground hover:text-foreground",
           )}
         >
           {o.label}
+          <LinkPending />
         </Link>
       ))}
     </div>

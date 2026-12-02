@@ -1,6 +1,6 @@
 import { updateAccount } from "@/app/(app)/settings/actions";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/submit-button";
 import { Input } from "@/components/ui/input";
 import { UpdateValueForm } from "@/components/settings/update-value-form";
 import type { Tables } from "@/types/database";
@@ -36,9 +36,9 @@ export function AccountsList({ accounts, startValueDate }: { accounts: Tables<"a
               <input type="checkbox" name="include_in_totals" defaultChecked={a.include_in_totals} className="size-4" />
               In totals
             </label>
-            <Button type="submit" size="sm" variant="outline">
+            <SubmitButton size="sm" variant="outline" pendingLabel="Saving…" doneLabel="Saved">
               Save
-            </Button>
+            </SubmitButton>
           </form>
           {a.source === "snaptrade" && (
             <details className="mt-2 text-sm">
