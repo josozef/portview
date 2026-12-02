@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isPublicPath, routeFor } from "./paths";
+import { isPublicPath, routeFor, shouldCheckAllowlist } from "./paths";
 
 describe("isPublicPath", () => {
   it("allows sign-in, auth callback and cron routes", () => {
@@ -37,5 +37,18 @@ describe("routeFor", () => {
   it("sends allowed users away from sign-in", () => {
     expect(routeFor({ pathname: "/sign-in", signedIn: true, allowed: true })).toEqual({ redirect: "/dashboard" });
     expect(routeFor({ pathname: "/dashboard", signedIn: true, allowed: true })).toBe("next");
+  });
+});
+
+describe("shouldCheckAllowlist", () => {
+  it("checks full page loads and server actions", () => {
+    expect(shouldCheckAllowlist({ method: "GET", isRsc: false })).toBe(true);
+    expect(shouldCheckAllowlist({ method: "POST", isRsc: true })).toBe(true);
+    expect(shouldCheckAllowlist({ method: "POST", isRsc: false })).toBe(true);
+  });
+
+  it("skips in-app navigations and prefetches", () => {
+    expect(shouldCheckAllowlist({ method: "GET", isRsc: true })).toBe(false);
+    expect(shouldCheckAllowlist({ method: "HEAD", isRsc: true })).toBe(false);
   });
 });

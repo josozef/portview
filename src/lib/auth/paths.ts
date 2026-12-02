@@ -23,3 +23,13 @@ export function routeFor({ pathname, signedIn, allowed }: { pathname: string; si
   if (pathname === "/sign-in") return { redirect: "/dashboard" };
   return "next";
 }
+
+/**
+ * Whether the proxy should run the allowlist RPC for this request. In-app navigations and
+ * prefetches (GET with the `RSC: 1` header) skip it to save a database round trip per click;
+ * full page loads and server actions (POST) still check. New users are blocked at sign-up by
+ * the Before User Created hook, so this only delays sign-out of a user removed from the list.
+ */
+export function shouldCheckAllowlist({ method, isRsc }: { method: string; isRsc: boolean }): boolean {
+  return method === "POST" || !isRsc;
+}
