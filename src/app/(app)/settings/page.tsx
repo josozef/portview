@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { disconnect, linkBrokerage, syncNow } from "@/app/(app)/settings/actions";
+import { CardsSkeleton } from "@/components/page-skeletons";
 import { PageHeader } from "@/components/page-header";
 import { AccountsList } from "@/components/settings/accounts-list";
 import { ConnectionForm } from "@/components/settings/connection-form";
@@ -11,7 +12,7 @@ import { ManualPositionsEditor } from "@/components/settings/manual-positions-ed
 import { UpdateValueForm } from "@/components/settings/update-value-form";
 import { SetupNotice } from "@/components/setup-notice";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/submit-button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ytdStart } from "@/lib/dashboard/compute";
 import { etToday, marketDate } from "@/lib/dates";
@@ -85,19 +86,19 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Search>
               <div className="flex flex-wrap gap-2">
                 {connection.status === "error" ? (
                   <form action={linkBrokerage.bind(null, connection.id, true)}>
-                    <Button type="submit">Reconnect</Button>
+                    <SubmitButton pendingLabel="Opening…">Reconnect</SubmitButton>
                   </form>
                 ) : null}
                 <form action={linkBrokerage.bind(null, connection.id, false)}>
-                  <Button type="submit" variant={connection.status === "error" ? "outline" : "default"}>
+                  <SubmitButton variant={connection.status === "error" ? "outline" : "default"} pendingLabel="Opening…">
                     Link a brokerage
-                  </Button>
+                  </SubmitButton>
                 </form>
                 <form action={syncNow.bind(null, connection.id)}>
-                  <Button type="submit" variant="outline">Sync now</Button>
+                  <SubmitButton variant="outline" pendingLabel="Syncing… (can take a minute)">Sync now</SubmitButton>
                 </form>
                 <form action={disconnect.bind(null, connection.id)}>
-                  <Button type="submit" variant="ghost">Disconnect</Button>
+                  <SubmitButton variant="ghost" pendingLabel="Disconnecting…">Disconnect</SubmitButton>
                 </form>
               </div>
             </div>
@@ -161,7 +162,7 @@ export default function SettingsPage({ searchParams }: { searchParams: Promise<S
       <PageHeader title="Settings" description="Connections and accounts." />
       <SetupNotice />
       {isSupabaseConfigured && (
-        <Suspense>
+        <Suspense fallback={<CardsSkeleton cards={3} />}>
           <SettingsContent searchParams={searchParams} />
         </Suspense>
       )}

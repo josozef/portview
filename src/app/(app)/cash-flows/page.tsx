@@ -5,9 +5,10 @@ import { Suspense } from "react";
 import { addFlow } from "@/app/(app)/cash-flows/actions";
 import { FlowKindSelect, FlowRow } from "@/components/cash-flows/flow-row";
 import { EmptyState } from "@/components/empty-state";
+import { CardsSkeleton } from "@/components/page-skeletons";
 import { PageHeader } from "@/components/page-header";
 import { SetupNotice } from "@/components/setup-notice";
-import { Button } from "@/components/ui/button";
+import { SubmitButton } from "@/components/submit-button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { addDays, etToday } from "@/lib/dates";
@@ -89,9 +90,9 @@ async function CashFlows() {
               <Input name="amount" inputMode="decimal" placeholder="Amount" className="h-8 w-32" aria-label="Amount" required />
               <FlowKindSelect defaultValue="deposit" />
               <Input name="description" placeholder="Note (optional)" className="h-8 w-48" aria-label="Note" />
-              <Button type="submit" size="sm" variant="outline">
+              <SubmitButton size="sm" variant="outline" pendingLabel="Adding…" doneLabel="Added">
                 Add
-              </Button>
+              </SubmitButton>
             </form>
           ))}
         </CardContent>
@@ -106,7 +107,7 @@ export default function CashFlowsPage() {
       <PageHeader title="Cash flows" description="Money in and out of your accounts, used to calculate returns." />
       <SetupNotice />
       {isSupabaseConfigured ? (
-        <Suspense>
+        <Suspense fallback={<CardsSkeleton cards={3} />}>
           <CashFlows />
         </Suspense>
       ) : (

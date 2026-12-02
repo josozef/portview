@@ -6,6 +6,7 @@ import { Banners } from "@/components/dashboard/banners";
 import { ReturnsTable } from "@/components/dashboard/returns-table";
 import { ValueChart } from "@/components/dashboard/value-chart";
 import { EmptyState } from "@/components/empty-state";
+import { DashboardSkeleton } from "@/components/page-skeletons";
 import { PageHeader } from "@/components/page-header";
 import { SegmentedLinks } from "@/components/segmented-links";
 import { SetupNotice } from "@/components/setup-notice";
@@ -132,7 +133,7 @@ export default function DashboardPage({ searchParams }: { searchParams: Promise<
       <PageHeader title="Dashboard" description="Overview of your accounts." />
       <SetupNotice />
       {isSupabaseConfigured ? (
-        <Suspense>
+        <Suspense fallback={<DashboardSkeleton />}>
           <Dashboard searchParams={searchParams} />
         </Suspense>
       ) : (

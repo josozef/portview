@@ -6,6 +6,7 @@ import { EmptyState } from "@/components/empty-state";
 import { DividendSummary } from "@/components/holdings/dividend-summary";
 import { DividendsTable } from "@/components/holdings/dividends-table";
 import { HoldingsTable, type GroupHeader } from "@/components/holdings/holdings-table";
+import { HoldingsSkeleton } from "@/components/page-skeletons";
 import { PageHeader } from "@/components/page-header";
 import { SegmentedLinks } from "@/components/segmented-links";
 import { SetupNotice } from "@/components/setup-notice";
@@ -155,7 +156,7 @@ export default function HoldingsPage({ searchParams }: { searchParams: Promise<S
       <PageHeader title="Holdings" description="Current positions across your accounts." />
       <SetupNotice />
       {isSupabaseConfigured ? (
-        <Suspense>
+        <Suspense fallback={<HoldingsSkeleton />}>
           <Holdings searchParams={searchParams} />
         </Suspense>
       ) : (
