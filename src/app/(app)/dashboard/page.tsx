@@ -13,18 +13,19 @@ import { SetupNotice } from "@/components/setup-notice";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { CHART_RANGES, chartPoints, type ChartRange } from "@/lib/dashboard/compute";
 import { loadDashboard } from "@/lib/dashboard/load";
+import { parsePortfolioId } from "@/lib/portfolios/portfolios";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import { cn, formatCurrency, formatPercent } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
-type Search = { group?: string; range?: string };
+type Search = { portfolio?: string; range?: string };
 
 function hrefWith(current: Search, patch: Search): string {
   const params = new URLSearchParams();
   const next = { ...current, ...patch };
-  if (next.group) params.set("group", next.group);
+  if (next.portfolio) params.set("portfolio", next.portfolio);
   if (next.range && next.range !== "ytd") params.set("range", next.range);
   const qs = params.toString();
   return qs ? `/dashboard?${qs}` : "/dashboard";
@@ -34,8 +35,10 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Search> }) {
   const search = await searchParams;
   const range: ChartRange = CHART_RANGES.some((r) => r.id === search.range) ? (search.range as ChartRange) : "ytd";
   const supabase = await createClient();
-  const data = await loadDashboard(supabase, search.group ?? null);
-  if (!data.accountCount && !search.group) return <EmptyState />;
+  const portfolio = parsePortfolioId(search.portfolio ?? "");
+  const portfolioId = portfolio.ok ? portfolio.value : null;
+  const data = await loadDashboard(supabase, portfolioId);
+  if (!data.accountCount && !portfolioId) return <EmptyState />;
 
   const { latest, ytd } = data.returns;
   const chart = chartPoints(data.points, range, data.today).map((p) => ({ date: p.date, value: p.value, estimated: p.estimated }));
@@ -43,12 +46,12 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Search> }) {
 
   return (
     <div className="flex flex-col gap-6">
-      {data.groups.length > 0 && (
+      {data.portfolios.length > 0 && (
         <SegmentedLinks
           label="Portfolio"
           options={[
-            { href: hrefWith(search, { group: undefined }), label: "All", active: !search.group },
-            ...data.groups.map((g) => ({ href: hrefWith(search, { group: g }), label: g, active: search.group === g })),
+            { href: hrefWith(search, { portfolio: undefined }), label: "All", active: !portfolioId },
+            ...data.portfolios.map((p) => ({ href: hrefWith(search, { portfolio: p.id }), label: p.name, active: portfolioId === p.id })),
           ]}
         />
       )}

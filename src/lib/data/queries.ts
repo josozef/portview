@@ -11,6 +11,12 @@ export async function loadAccounts(supabase: Supabase): Promise<Tables<"accounts
   return data ?? [];
 }
 
+export async function loadPortfolios(supabase: Supabase): Promise<Tables<"portfolios">[]> {
+  const { data, error } = await supabase.from("portfolios").select("*").order("name");
+  if (error) throw new Error(error.message);
+  return data ?? [];
+}
+
 /** Latest snapshot per account (by as_of_date). One small query per account, so a
  * rarely updated account (manual, disconnected) is never crowded out by busier ones. */
 export async function loadLatestSnapshots(supabase: Supabase, accountIds: string[]): Promise<Map<string, Tables<"account_snapshots">>> {

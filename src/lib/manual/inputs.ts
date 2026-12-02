@@ -1,3 +1,4 @@
+import { parsePortfolioId } from "@/lib/portfolios/portfolios";
 import type { PositionInput } from "@/lib/sync/types";
 import type { AccountSource, AccountType, PositionKind } from "@/types/database";
 
@@ -8,7 +9,7 @@ const ACCOUNT_TYPES: AccountType[] = ["brokerage", "ira", "roth", "hsa", "future
 export type ManualAccountInput = {
   display_name: string;
   account_type: AccountType;
-  group_name?: string;
+  portfolio_id?: string;
   linked_account_id?: string;
 };
 
@@ -32,14 +33,14 @@ function isIsoDate(s: string): boolean {
 export function parseManualAccount(form: FormData): Parsed<ManualAccountInput> {
   const display_name = text(form, "display_name");
   const account_type = text(form, "account_type") as AccountType;
-  const group = text(form, "group_name");
+  const portfolio = parsePortfolioId(text(form, "portfolio_id"));
   const linked = text(form, "linked_account_id");
   if (!display_name || display_name.length > 100) return { ok: false, error: "Enter a name of up to 100 characters." };
   if (!ACCOUNT_TYPES.includes(account_type)) return { ok: false, error: "Choose an account type." };
-  if (group.length > 50) return { ok: false, error: "Group names are up to 50 characters." };
+  if (!portfolio.ok) return portfolio;
   return {
     ok: true,
-    value: { display_name, account_type, ...(group ? { group_name: group } : {}), ...(linked ? { linked_account_id: linked } : {}) },
+    value: { display_name, account_type, ...(portfolio.value ? { portfolio_id: portfolio.value } : {}), ...(linked ? { linked_account_id: linked } : {}) },
   };
 }
 

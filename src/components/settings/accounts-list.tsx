@@ -3,13 +3,22 @@ import { Badge } from "@/components/ui/badge";
 import { SubmitButton } from "@/components/submit-button";
 import { Input } from "@/components/ui/input";
 import { UpdateValueForm } from "@/components/settings/update-value-form";
+import type { PortfolioLite } from "@/lib/portfolios/portfolios";
 import type { Tables } from "@/types/database";
 
 const TYPE_LABEL: Record<string, string> = {
   brokerage: "Brokerage", ira: "IRA", roth: "Roth IRA", hsa: "HSA", futures: "Futures", other: "Other",
 };
 
-export function AccountsList({ accounts, startValueDate }: { accounts: Tables<"accounts">[]; startValueDate: string }) {
+export function AccountsList({
+  accounts,
+  portfolios,
+  startValueDate,
+}: {
+  accounts: Tables<"accounts">[];
+  portfolios: PortfolioLite[];
+  startValueDate: string;
+}) {
   if (!accounts.length) return <p className="text-muted-foreground text-sm">No accounts yet.</p>;
   return (
     <ul className="divide-y">
@@ -24,14 +33,19 @@ export function AccountsList({ accounts, startValueDate }: { accounts: Tables<"a
                 {a.source !== "snaptrade" && <Badge variant="outline">Manual</Badge>}
               </div>
             </div>
-            <Input
-              name="group_name"
-              defaultValue={a.group_name ?? ""}
-              placeholder="Portfolio (e.g. Safe, Risky)"
-              list="account-groups"
-              aria-label="Portfolio"
-              className="h-8 sm:w-44"
-            />
+            <select
+              name="portfolio_id"
+              defaultValue={a.portfolio_id ?? ""}
+              aria-label={`Portfolio for ${a.display_name}`}
+              className="border-input bg-transparent h-8 rounded-md border px-2 text-sm shadow-xs sm:w-44"
+            >
+              <option value="">No portfolio</option>
+              {portfolios.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" name="include_in_totals" defaultChecked={a.include_in_totals} className="size-4" />
               In totals
@@ -52,10 +66,6 @@ export function AccountsList({ accounts, startValueDate }: { accounts: Tables<"a
           )}
         </li>
       ))}
-      <datalist id="account-groups">
-        <option value="Safe" />
-        <option value="Risky" />
-      </datalist>
     </ul>
   );
 }

@@ -9,6 +9,7 @@ import { AccountsList } from "@/components/settings/accounts-list";
 import { ConnectionForm } from "@/components/settings/connection-form";
 import { ManualAccountForm } from "@/components/settings/manual-account-form";
 import { ManualPositionsEditor } from "@/components/settings/manual-positions-editor";
+import { PortfoliosEditor } from "@/components/settings/portfolios-editor";
 import { UpdateValueForm } from "@/components/settings/update-value-form";
 import { SetupNotice } from "@/components/setup-notice";
 import { Badge } from "@/components/ui/badge";
@@ -16,7 +17,7 @@ import { SubmitButton } from "@/components/submit-button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { ytdStart } from "@/lib/dashboard/compute";
 import { etToday, marketDate } from "@/lib/dates";
-import { loadLatestSnapshots } from "@/lib/data/queries";
+import { loadLatestSnapshots, loadPortfolios } from "@/lib/data/queries";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 import { formatCurrency } from "@/lib/utils";
@@ -36,10 +37,16 @@ function Notice({ tone, children }: { tone: "info" | "error"; children: React.Re
 async function SettingsContent({ searchParams }: { searchParams: Promise<Search> }) {
   const params = await searchParams;
   const supabase = await createClient();
-  const [{ data: connection }, { data: accounts }] = await Promise.all([
+  const [{ data: connection }, { data: accounts }, portfolios] = await Promise.all([
     supabase.from("provider_connections_public").select("*").maybeSingle(),
     supabase.from("accounts").select("*").is("archived_at", null).order("created_at"),
+    loadPortfolios(supabase),
   ]);
+  const portfolioOptions = portfolios.map((p) => ({ id: p.id, name: p.name }));
+  const portfolioRows = portfolios.map((p) => ({
+    ...p,
+    accountCount: (accounts ?? []).filter((a) => a.portfolio_id === p.id).length,
+  }));
   const manual = (accounts ?? []).filter((a) => a.source === "manual");
   const manualIds = manual.map((a) => a.id);
   const [manualLatest, { data: manualPositions }] = await Promise.all([
@@ -106,13 +113,23 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Search>
         </CardContent>
       </Card>
 
+      <Card className="mb-6">
+        <CardHeader>
+          <CardTitle>Portfolios</CardTitle>
+          <CardDescription>Group accounts into portfolios, such as Safe and Risky, to view them separately on the dashboard and holdings.</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <PortfoliosEditor portfolios={portfolioRows} />
+        </CardContent>
+      </Card>
+
       <Card>
         <CardHeader>
           <CardTitle>Accounts</CardTitle>
-          <CardDescription>Name accounts, group them (e.g. Safe and Risky), and choose which count toward totals.</CardDescription>
+          <CardDescription>Name accounts, choose their portfolio, and choose which count toward totals.</CardDescription>
         </CardHeader>
         <CardContent>
-          <AccountsList accounts={accounts ?? []} startValueDate={ytdStart(etToday(new Date()))} />
+          <AccountsList accounts={accounts ?? []} portfolios={portfolioOptions} startValueDate={ytdStart(etToday(new Date()))} />
         </CardContent>
       </Card>
 
@@ -149,7 +166,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Search>
               </section>
             );
           })}
-          <ManualAccountForm brokerageAccounts={brokerageAccounts} />
+          <ManualAccountForm brokerageAccounts={brokerageAccounts} portfolios={portfolioOptions} />
         </CardContent>
       </Card>
     </>

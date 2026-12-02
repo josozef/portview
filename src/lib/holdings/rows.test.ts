@@ -12,9 +12,9 @@ function pos(p: Partial<Tables<"positions">>): Tables<"positions"> {
   };
 }
 const accounts = [
-  { id: "a1", display_name: "Schwab", include_in_totals: true, archived_at: null, group_name: "Risky" },
-  { id: "a2", display_name: "Excluded", include_in_totals: false, archived_at: null, group_name: null },
-  { id: "a3", display_name: "Old", include_in_totals: true, archived_at: "2026-01-01", group_name: null },
+  { id: "a1", display_name: "Schwab", include_in_totals: true, archived_at: null },
+  { id: "a2", display_name: "Excluded", include_in_totals: false, archived_at: null },
+  { id: "a3", display_name: "Old", include_in_totals: true, archived_at: "2026-01-01" },
 ];
 
 describe("buildHoldingRows", () => {
@@ -34,7 +34,6 @@ describe("buildHoldingRows", () => {
     expect(row.option).toEqual({ underlying: "QQQ", type: "call", strike: 700, expiration: "2026-12-18", dte: 19 });
     expect(row.weight).toBeCloseTo(0.118155, 5);
     expect(row.accountName).toBe("Schwab");
-    expect(row.portfolio).toBe("Risky");
   });
 
   it("computes unrealized loss for a short put", () => {

@@ -58,12 +58,21 @@ type AccountRow = {
   display_name: string;
   account_type: AccountType;
   source: AccountSource;
+  /** Superseded by portfolio_id (migration 20261201120000); unused, to be dropped. */
   group_name: string | null;
+  portfolio_id: string | null;
   include_in_totals: boolean;
   linked_account_id: string | null;
   first_tracked_on: string | null;
   archived_at: string | null;
   dividends_loaded_at: string | null;
+  created_at: string;
+};
+
+type PortfolioRow = {
+  id: string;
+  user_id: string;
+  name: string;
   created_at: string;
 };
 
@@ -140,6 +149,7 @@ export type Database = {
       allowed_emails: Table<{ email: string }, "email">;
       provider_connections: Table<ProviderConnectionRow, "client_id" | "consumer_key_ciphertext">;
       accounts: Table<AccountRow, "display_name" | "source">;
+      portfolios: Table<PortfolioRow, "name">;
       account_snapshots: Table<AccountSnapshotRow, "account_id" | "as_of_date" | "total_value" | "source">;
       positions: Table<PositionRow, "account_id" | "symbol" | "kind" | "units">;
       cash_flows: Table<CashFlowRow, "account_id" | "flow_date" | "kind" | "external_txn_id">;
