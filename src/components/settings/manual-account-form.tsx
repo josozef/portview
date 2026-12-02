@@ -7,10 +7,17 @@ import { createManualAccountForm } from "@/app/(app)/settings/manual-actions";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import type { PortfolioLite } from "@/lib/portfolios/portfolios";
 
 const selectClass = "border-input bg-transparent h-9 rounded-md border px-3 text-sm shadow-xs";
 
-export function ManualAccountForm({ brokerageAccounts }: { brokerageAccounts: { id: string; display_name: string }[] }) {
+export function ManualAccountForm({
+  brokerageAccounts,
+  portfolios,
+}: {
+  brokerageAccounts: { id: string; display_name: string }[];
+  portfolios: PortfolioLite[];
+}) {
   const [state, action, pending] = useActionState<ActionState, FormData>(createManualAccountForm, null);
   const [type, setType] = useState("futures");
 
@@ -36,7 +43,14 @@ export function ManualAccountForm({ brokerageAccounts }: { brokerageAccounts: { 
       </div>
       <div className="flex flex-col gap-2">
         <Label htmlFor="manual-group">Portfolio</Label>
-        <Input id="manual-group" name="group_name" placeholder="e.g. Risky" maxLength={50} list="account-groups" />
+        <select id="manual-group" name="portfolio_id" defaultValue="" className={selectClass}>
+          <option value="">No portfolio</option>
+          {portfolios.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.name}
+            </option>
+          ))}
+        </select>
       </div>
       {type === "futures" && brokerageAccounts.length > 0 && (
         <div className="flex flex-col gap-2">

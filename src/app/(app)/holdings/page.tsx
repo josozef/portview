@@ -13,7 +13,7 @@ import { SetupNotice } from "@/components/setup-notice";
 import { Card, CardContent } from "@/components/ui/card";
 import { etToday } from "@/lib/dates";
 import { loadDividendData } from "@/lib/data/dividends";
-import { includedTotal, loadAccounts, loadLatestSnapshots } from "@/lib/data/queries";
+import { includedTotal, loadAccounts, loadLatestSnapshots, loadPortfolios } from "@/lib/data/queries";
 import { buildDividendRows, parseDividendSort, sortDividendRows, yearTotals, type DividendSort } from "@/lib/dividends/compute";
 import { groupRows, parseGroupBy, parseView, type GroupBy, type HoldingsView } from "@/lib/holdings/groups";
 import { buildHoldingRows } from "@/lib/holdings/rows";
@@ -48,10 +48,12 @@ async function Holdings({ searchParams }: { searchParams: Promise<Search> }) {
   const accounts = await loadAccounts(supabase);
   if (!accounts.length) return <EmptyState />;
 
-  const [{ data: positions }, latest] = await Promise.all([
+  const [{ data: positions }, latest, portfolios] = await Promise.all([
     supabase.from("positions").select("*").in("account_id", accounts.map((a) => a.id)),
     loadLatestSnapshots(supabase, accounts.map((a) => a.id)),
+    loadPortfolios(supabase),
   ]);
+  const portfolioNames = new Map(portfolios.map((p) => [p.id, p.name]));
   const total = includedTotal(accounts, latest);
   await connection(); // request time, not prerender: the date below must be today's
   const today = etToday(new Date());
@@ -70,7 +72,7 @@ async function Holdings({ searchParams }: { searchParams: Promise<Search> }) {
     return formatCurrency(valueOf(accountIds));
   };
   const toHeaders = <R extends { accountId: string; marketValue: number | null }>(list: R[]): GroupHeader<R>[] =>
-    groupRows(list, visible, state.group).map((g) => ({ key: g.key, label: g.label, detail: detailFor(g.accountIds), rows: g.rows }));
+    groupRows(list, visible, state.group, portfolioNames).map((g) => ({ key: g.key, label: g.label, detail: detailFor(g.accountIds), rows: g.rows }));
 
   let body: React.ReactNode;
   if (state.view === "dividends") {

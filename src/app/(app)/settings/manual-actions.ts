@@ -66,7 +66,7 @@ export async function createManualAccount(input: ManualAccountInput): Promise<Ac
     display_name: input.display_name,
     account_type: input.account_type,
     source: "manual",
-    group_name: input.group_name ?? null,
+    portfolio_id: input.portfolio_id ?? null,
     linked_account_id: input.linked_account_id ?? null,
   });
   if (error) return { error: error.message };

@@ -10,9 +10,9 @@ const form = (entries: Record<string, string>) => {
 
 describe("parseManualAccount", () => {
   it("reads a futures account mirroring a brokerage", () => {
-    expect(parseManualAccount(form({ display_name: " Schwab Futures ", account_type: "futures", group_name: "Risky", linked_account_id: "b1" }))).toEqual({
+    expect(parseManualAccount(form({ display_name: " Schwab Futures ", account_type: "futures", portfolio_id: "0b6f4c1e-2a3d-4e5f-8a9b-0c1d2e3f4a5b", linked_account_id: "b1" }))).toEqual({
       ok: true,
-      value: { display_name: "Schwab Futures", account_type: "futures", group_name: "Risky", linked_account_id: "b1" },
+      value: { display_name: "Schwab Futures", account_type: "futures", portfolio_id: "0b6f4c1e-2a3d-4e5f-8a9b-0c1d2e3f4a5b", linked_account_id: "b1" },
     });
   });
   it("rejects a missing name and an unknown type", () => {
@@ -20,10 +20,13 @@ describe("parseManualAccount", () => {
     expect(parseManualAccount(form({ display_name: "X", account_type: "crypto" })).ok).toBe(false);
   });
   it("treats blank optional fields as absent", () => {
-    expect(parseManualAccount(form({ display_name: "X", account_type: "other", group_name: " ", linked_account_id: "" }))).toEqual({
+    expect(parseManualAccount(form({ display_name: "X", account_type: "other", portfolio_id: " ", linked_account_id: "" }))).toEqual({
       ok: true,
       value: { display_name: "X", account_type: "other" },
     });
+  });
+  it("rejects a portfolio that isn't an id", () => {
+    expect(parseManualAccount(form({ display_name: "X", account_type: "other", portfolio_id: "Risky" })).ok).toBe(false);
   });
 });
 

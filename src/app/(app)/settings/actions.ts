@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 
 import { providerForConnection } from "@/lib/connections/provider-for";
 import { encryptSecret, getEncryptionKey } from "@/lib/crypto/secrets";
+import { parsePortfolioId } from "@/lib/portfolios/portfolios";
 import { createSnapTradeProvider } from "@/lib/providers/snaptrade/client";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
@@ -71,13 +72,14 @@ export async function disconnect(connectionId: string): Promise<void> {
 }
 
 export async function updateAccount(accountId: string, form: FormData): Promise<void> {
-  const group = String(form.get("group_name") ?? "").trim();
+  const portfolio = parsePortfolioId(String(form.get("portfolio_id") ?? ""));
+  if (!portfolio.ok) throw new Error(portfolio.error);
   const name = String(form.get("display_name") ?? "").trim();
   const supabase = await createClient();
   const { error } = await supabase
     .from("accounts")
     .update({
-      group_name: group ? group.slice(0, 50) : null,
+      portfolio_id: portfolio.value,
       include_in_totals: form.get("include_in_totals") === "on",
       ...(name ? { display_name: name.slice(0, 100) } : {}),
     })

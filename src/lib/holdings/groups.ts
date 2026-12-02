@@ -7,21 +7,30 @@ export function parseGroupBy(v: string | undefined): GroupBy {
   return "account";
 }
 
-export type GroupAccount = { id: string; display_name: string; group_name: string | null };
+export type GroupAccount = { id: string; display_name: string; portfolio_id: string | null };
 export type RowGroup<R> = { key: string; label: string; accountIds: string[]; rows: R[] };
 
 type Groupable = { accountId: string; marketValue: number | null };
 
 const size = (rows: Groupable[]) => rows.reduce((s, r) => s + Math.abs(r.marketValue ?? 0), 0);
 
-/** Split rows into display groups. Every account passed in gets a group (possibly empty); largest first. */
-export function groupRows<R extends Groupable>(rows: R[], accounts: GroupAccount[], by: GroupBy): RowGroup<R>[] {
+/**
+ * Split rows into display groups. Every account passed in gets a group (possibly empty); largest
+ * first. Portfolio groups are keyed by portfolio id and labeled from `portfolioNames`.
+ */
+export function groupRows<R extends Groupable>(
+  rows: R[],
+  accounts: GroupAccount[],
+  by: GroupBy,
+  portfolioNames: Map<string, string>,
+): RowGroup<R>[] {
   if (by === "none") return [{ key: "all", label: "All holdings", accountIds: accounts.map((a) => a.id), rows }];
 
   const groups = new Map<string, RowGroup<R>>();
   for (const a of accounts) {
-    const key = by === "account" ? a.id : (a.group_name ?? UNASSIGNED);
-    const label = by === "account" ? a.display_name : key;
+    const portfolio = a.portfolio_id && portfolioNames.has(a.portfolio_id) ? a.portfolio_id : null;
+    const key = by === "account" ? a.id : (portfolio ?? UNASSIGNED);
+    const label = by === "account" ? a.display_name : portfolio ? portfolioNames.get(portfolio)! : UNASSIGNED;
     const g = groups.get(key) ?? { key, label, accountIds: [], rows: [] };
     g.accountIds.push(a.id);
     groups.set(key, g);

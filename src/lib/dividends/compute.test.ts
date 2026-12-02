@@ -11,7 +11,7 @@ const TODAY = "2026-12-01";
 
 function holding(p: Partial<HoldingRow>): HoldingRow {
   return {
-    id: crypto.randomUUID(), accountId: "a1", accountName: "Fid", portfolio: "Safe", symbol: "KO", description: null,
+    id: crypto.randomUUID(), accountId: "a1", accountName: "Fid", symbol: "KO", description: null,
     kind: "stock", units: 100, price: 50, marketValue: 5000, costBasis: 4000, unrealized: 1000, unrealizedPct: 0.25, weight: 0.1, ...p,
   };
 }

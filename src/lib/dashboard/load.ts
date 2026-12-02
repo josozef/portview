@@ -3,8 +3,9 @@ import "server-only";
 
 import { allocate, type AllocationRow } from "@/lib/allocation/buckets";
 import { countFlowsNeedingReview } from "@/lib/data/flows";
-import { includedTotal, loadAccounts, loadLatestSnapshots } from "@/lib/data/queries";
+import { includedTotal, loadAccounts, loadLatestSnapshots, loadPortfolios } from "@/lib/data/queries";
 import { addDays, etToday } from "@/lib/dates";
+import { portfolioTabs, type PortfolioLite } from "@/lib/portfolios/portfolios";
 import { BENCHMARK_SYMBOLS, BENCHMARKS, benchmarkReturn, type PricePoint } from "@/lib/market/benchmarks";
 import { buildDailySeries, type DailyPoint } from "@/lib/performance/series";
 import type { createClient } from "@/lib/supabase/server";
@@ -30,7 +31,8 @@ async function selectAll<T>(query: (from: number, to: number) => PromiseLike<{ d
 export type BenchmarkColumn = { id: string; label: string; ytd: number | null; sinceStart: number | null };
 
 export type DashboardData = {
-  groups: string[];
+  /** Portfolios that have accounts, for the dashboard tabs. */
+  portfolios: PortfolioLite[];
   accountCount: number;
   points: DailyPoint[];
   returns: DashboardReturns;
@@ -43,12 +45,13 @@ export type DashboardData = {
   today: string;
 };
 
-export async function loadDashboard(supabase: Supabase, group: string | null): Promise<DashboardData> {
+/** `portfolioId` null means all accounts. */
+export async function loadDashboard(supabase: Supabase, portfolioId: string | null): Promise<DashboardData> {
   await connection(); // request time, not prerender: the date below must be today's
   const today = etToday(new Date());
-  const allAccounts = await loadAccounts(supabase);
-  const groups = [...new Set(allAccounts.map((a) => a.group_name).filter((g): g is string => !!g))].sort();
-  const accounts = group ? allAccounts.filter((a) => a.group_name === group) : allAccounts;
+  const [allAccounts, allPortfolios] = await Promise.all([loadAccounts(supabase), loadPortfolios(supabase)]);
+  const portfolios = portfolioTabs(allPortfolios, allAccounts);
+  const accounts = portfolioId ? allAccounts.filter((a) => a.portfolio_id === portfolioId) : allAccounts;
   const ids = accounts.map((a) => a.id);
   const includedIds = accounts.filter((a) => a.include_in_totals).map((a) => a.id);
 
@@ -143,7 +146,7 @@ export async function loadDashboard(supabase: Supabase, group: string | null): P
 
   const includedSet = new Set(includedIds);
   return {
-    groups,
+    portfolios,
     accountCount: accounts.length,
     points,
     returns,
