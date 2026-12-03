@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { isPublicPath, routeFor, shouldCheckAllowlist } from "./paths";
+import { isMarketingPath, isPublicPath, routeFor, shouldCheckAllowlist } from "./paths";
 
 describe("isPublicPath", () => {
   it("allows sign-in, auth callback and cron routes", () => {
@@ -11,8 +11,32 @@ describe("isPublicPath", () => {
 
   it("protects app routes", () => {
     expect(isPublicPath("/dashboard")).toBe(false);
-    expect(isPublicPath("/")).toBe(false);
     expect(isPublicPath("/sign-inx")).toBe(false);
+  });
+});
+
+describe("marketing pages", () => {
+  it("are public, exactly", () => {
+    expect(isPublicPath("/")).toBe(true);
+    expect(isPublicPath("/features")).toBe(true);
+    expect(isPublicPath("/features/")).toBe(true);
+    expect(isMarketingPath("/featuresx")).toBe(false);
+    expect(isPublicPath("/features/secret")).toBe(false);
+  });
+
+  it("are shown to signed-out visitors", () => {
+    expect(routeFor({ pathname: "/", signedIn: false, allowed: null })).toBe("next");
+    expect(routeFor({ pathname: "/features", signedIn: false, allowed: null })).toBe("next");
+  });
+
+  it("send signed-in members from the home page to the dashboard, but still show features", () => {
+    expect(routeFor({ pathname: "/", signedIn: true, allowed: true })).toEqual({ redirect: "/dashboard" });
+    expect(routeFor({ pathname: "/features", signedIn: true, allowed: true })).toBe("next");
+  });
+
+  it("don't sign out a session that isn't on the allowlist", () => {
+    expect(routeFor({ pathname: "/", signedIn: true, allowed: false })).toBe("next");
+    expect(routeFor({ pathname: "/features", signedIn: true, allowed: null })).toBe("next");
   });
 });
 
