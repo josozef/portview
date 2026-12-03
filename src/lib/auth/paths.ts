@@ -1,7 +1,15 @@
 /** Routes reachable without a session. The cron route checks CRON_SECRET itself. */
 const PUBLIC_PREFIXES = ["/sign-in", "/auth/", "/api/cron/"];
 
+/** Public marketing pages (src/app/(marketing)). Exact paths, so "/" doesn't open everything. */
+const MARKETING_PATHS = ["/", "/features"];
+
+export function isMarketingPath(pathname: string): boolean {
+  return MARKETING_PATHS.includes(pathname.length > 1 ? pathname.replace(/\/$/, "") : pathname);
+}
+
 export function isPublicPath(pathname: string): boolean {
+  if (isMarketingPath(pathname)) return true;
   return PUBLIC_PREFIXES.some((prefix) =>
     prefix.endsWith("/") ? pathname.startsWith(prefix) : pathname === prefix || pathname.startsWith(`${prefix}/`),
   );
@@ -19,6 +27,8 @@ const SKIP_ALLOWLIST = ["/auth/", "/api/cron/"];
 export function routeFor({ pathname, signedIn, allowed }: { pathname: string; signedIn: boolean; allowed: boolean | null }): RouteDecision {
   if (!signedIn) return isPublicPath(pathname) ? "next" : { redirect: "/sign-in" };
   if (SKIP_ALLOWLIST.some((p) => pathname.startsWith(p))) return "next";
+  // Marketing pages stay viewable for any session; signed-in members go from the home page to their dashboard.
+  if (isMarketingPath(pathname)) return pathname === "/" && allowed === true ? { redirect: "/dashboard" } : "next";
   if (allowed !== true) return { redirect: "/sign-in?error=invite-only", signOut: true };
   if (pathname === "/sign-in") return { redirect: "/dashboard" };
   return "next";
