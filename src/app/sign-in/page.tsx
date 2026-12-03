@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Suspense } from "react";
 
 import { signInWithGoogle } from "@/app/auth/actions";
+import { BrandWordmark } from "@/components/brand/brand-wordmark";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
@@ -22,8 +23,9 @@ export default function SignInPage({ searchParams }: { searchParams: Promise<{ e
   return (
     <main className="flex min-h-screen items-center justify-center p-4">
       <Card className="w-full max-w-sm">
-        <CardHeader>
-          <CardTitle>Sign in to PortSniper</CardTitle>
+        <CardHeader className="text-center">
+          <BrandWordmark className="mb-3 justify-self-center text-xl" markClassName="size-11" />
+          <CardTitle>Sign in</CardTitle>
           <CardDescription>Use the Google account you were invited with.</CardDescription>
         </CardHeader>
         <CardContent className="flex flex-col gap-4">

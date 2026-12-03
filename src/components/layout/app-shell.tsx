@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { LineChart } from "lucide-react";
+
+import { BrandWordmark } from "@/components/brand/brand-wordmark";
 
 import { MainContainer } from "./main-container";
 import { TopNav } from "./top-nav";
@@ -8,11 +9,8 @@ import { UserMenu, UserMenuFallback } from "./user-menu";
 
 function Logo() {
   return (
-    <Link href="/dashboard" className="flex shrink-0 items-center gap-2 font-semibold">
-      <span className="bg-primary text-primary-foreground flex size-7 items-center justify-center rounded-md">
-        <LineChart className="size-4" />
-      </span>
-      PortSniper
+    <Link href="/dashboard" className="flex shrink-0 items-center" aria-label="PortSniper home">
+      <BrandWordmark />
     </Link>
   );
 }
