@@ -35,7 +35,8 @@ npx tsc --noEmit
 
 ## Layout
 
-- `src/app/(app)/` — signed-in app pages sharing the top-nav shell (`dashboard`, `holdings`, `cash-flows`, `settings`). `/` redirects to `/dashboard`. `src/app/api/cron/sync` is the nightly job.
+- `src/app/(app)/` — signed-in app pages sharing the top-nav shell (`dashboard`, `holdings`, `cash-flows`, `settings`). `src/app/api/cron/sync` is the nightly job.
+- `src/app/(marketing)/` — public landing page (`/`) and `/features`, open without a session (`MARKETING_PATHS` in `src/lib/auth/paths.ts`); signed-in members visiting `/` go to `/dashboard`. Feature screenshots are real components with made-up data from `src/lib/demo/data.ts`, rendered at `/demo-screens` (dev only) and captured by `scripts/capture-screenshots.mjs` into `src/components/marketing/screenshots/`. Never use real account data there.
 - `src/components/layout/` — app shell, top nav and avatar menu (`nav-items.ts` is the single list of nav links; Settings and Sign out live in `user-menu`). Full-width pages are listed in `src/lib/layout/wide-routes.ts`.
 - `src/lib/supabase/` — `client.ts` (Client Components), `server.ts` (Server Components / Server Functions / Route Handlers), `admin.ts` (service role; only after an explicit ownership check), `proxy.ts` (session refresh + allowlist, used by `src/proxy.ts`), `env.ts` (env vars + `isSupabaseConfigured`).
 - `src/lib/providers/` (SnapTrade), `src/lib/sync/` (sync engine), `src/lib/flows/` (flow classifier), `src/lib/performance/` (daily series + returns), `src/lib/market/` (benchmarks, risk-free), `src/lib/dashboard/`, `src/lib/allocation/`, `src/lib/holdings/` (rows, grouping by account/portfolio), `src/lib/dividends/` (yield, income, yearly totals).

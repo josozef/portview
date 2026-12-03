@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { signInWithGoogle } from "@/app/auth/actions";
@@ -21,7 +22,7 @@ async function ErrorMessage({ searchParams }: { searchParams: Promise<{ error?: 
 
 export default function SignInPage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   return (
-    <main className="flex min-h-screen items-center justify-center p-4">
+    <main className="flex min-h-screen flex-col items-center justify-center gap-4 p-4">
       <Card className="w-full max-w-sm">
         <CardHeader className="text-center">
           <BrandWordmark className="mb-3 justify-self-center text-xl" markClassName="size-11" />
@@ -42,6 +43,9 @@ export default function SignInPage({ searchParams }: { searchParams: Promise<{ e
           )}
         </CardContent>
       </Card>
+      <Link href="/" className="text-muted-foreground hover:text-foreground text-sm">
+        What is PortSniper?
+      </Link>
     </main>
   );
 }
