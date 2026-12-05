@@ -117,3 +117,56 @@ export async function replaceManualPositions(accountId: string, rows: ManualPosi
   await createSupabaseSyncStore(db).replacePositions(accountId, rows.map(manualPosition));
   return done();
 }
+
+export type StatementRow = { accountId: string; asOfDate: string; totalValue: number };
+const MAX_STATEMENT_ROWS = 400;
+
+/**
+ * Month-end values read from statements (in the browser; the files never leave it).
+ * Same rules as one entered value: synced accounts only take dates before their first sync.
+ */
+export async function saveStatementValues(rows: StatementRow[]): Promise<ActionState & { saved?: number }> {
+  if (!Array.isArray(rows) || !rows.length || rows.length > MAX_STATEMENT_ROWS) return { error: `Send 1 to ${MAX_STATEMENT_ROWS} values.` };
+  const today = etToday(new Date());
+  for (const r of rows) {
+    if (typeof r.accountId !== "string" || typeof r.asOfDate !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(r.asOfDate) || r.asOfDate > today) {
+      return { error: `Check the date ${String(r.asOfDate)}.` };
+    }
+    if (typeof r.totalValue !== "number" || !Number.isFinite(r.totalValue)) return { error: `Check the value for ${r.asOfDate}.` };
+  }
+  const userId = await requireUserId();
+  const db = createAdminClient();
+  const ids = [...new Set(rows.map((r) => r.accountId))];
+  const { data: accounts, error } = await db.from("accounts").select("id, source").in("id", ids).eq("user_id", userId);
+  if (error) return { error: error.message };
+  const sourceOf = new Map((accounts ?? []).map((a) => [a.id, a.source]));
+  if (sourceOf.size !== ids.length) return { error: "Account not found." };
+
+  const firstSync = new Map<string, string | null>();
+  for (const id of ids) {
+    if (sourceOf.get(id) === "manual") continue;
+    const { data: first, error: e } = await db.from("account_snapshots").select("as_of_date").eq("account_id", id).eq("source", "sync").order("as_of_date").limit(1);
+    if (e) return { error: e.message };
+    firstSync.set(id, first?.[0]?.as_of_date ?? null);
+  }
+  for (const r of rows) {
+    const rejected = valueEntryError({ source: sourceOf.get(r.accountId)!, firstSyncDate: firstSync.get(r.accountId) ?? null, asOfDate: r.asOfDate });
+    if (rejected) return { error: `${r.asOfDate}: ${rejected}` };
+  }
+
+  const { error: upsertError } = await db.from("account_snapshots").upsert(
+    rows.map((r) => ({
+      account_id: r.accountId,
+      as_of_date: r.asOfDate,
+      total_value: r.totalValue,
+      cash_value: null,
+      source: "manual" as const,
+      is_estimated: false,
+      is_rebaseline: false,
+    })),
+    { onConflict: "account_id,as_of_date" },
+  );
+  if (upsertError) return { error: upsertError.message };
+  revalidatePath("/", "layout");
+  return { ok: true, saved: rows.length };
+}
