@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 
 import { formatCurrency } from "@/lib/utils";
 
-export type ChartPoint = { date: string; value: number; estimated: boolean };
+export type ChartPoint = { date: string; value: number; estimated: boolean; bench?: number | null };
 
 const W = 800;
 const H = 240;
@@ -28,12 +28,12 @@ function niceTicks(min: number, max: number, count = 4): number[] {
   return ticks;
 }
 
-/** Single-series portfolio value line with a crosshair tooltip. */
-export function ValueChart({ points }: { points: ChartPoint[] }) {
+/** Portfolio value line, optionally with a dashed benchmark line, and a crosshair tooltip. */
+export function ValueChart({ points, benchLabel }: { points: ChartPoint[]; benchLabel?: string }) {
   const [hover, setHover] = useState<number | null>(null);
 
   const geo = useMemo(() => {
-    const values = points.map((p) => p.value);
+    const values = [...points.map((p) => p.value), ...points.flatMap((p) => (typeof p.bench === "number" ? [p.bench] : []))];
     const lo = Math.min(...values);
     const hi = Math.max(...values);
     const pad = (hi - lo || Math.abs(hi) || 1) * 0.08;
@@ -43,7 +43,10 @@ export function ValueChart({ points }: { points: ChartPoint[] }) {
     const x = (i: number) => (points.length === 1 ? W / 2 : (i / (points.length - 1)) * W);
     const y = (v: number) => H - ((v - min) / (max - min)) * H;
     const path = points.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)},${y(p.value).toFixed(1)}`).join("");
-    return { ticks, x, y, path };
+    const benchPath = points
+      .map((p, i) => (typeof p.bench === "number" ? `${x(i).toFixed(1)},${y(p.bench).toFixed(1)}` : null))
+      .reduce<string>((d, xy, i, all) => (xy === null ? d : `${d}${i && all[i - 1] !== null ? "L" : "M"}${xy}`), "");
+    return { ticks, x, y, path, benchPath };
   }, [points]);
 
   if (points.length < 2) {
@@ -55,6 +58,18 @@ export function ValueChart({ points }: { points: ChartPoint[] }) {
 
   return (
     <div className="flex flex-col gap-2">
+      {benchLabel && (
+        <div className="text-muted-foreground flex flex-wrap justify-end gap-4 text-xs">
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block h-0.5 w-4 rounded" style={{ background: "var(--viz-6)" }} />
+            Portfolio
+          </span>
+          <span className="flex items-center gap-1.5">
+            <span className="inline-block w-4 border-t-[1.5px] border-dashed" style={{ borderColor: "var(--muted-foreground)" }} />
+            {benchLabel}, same deposits and withdrawals
+          </span>
+        </div>
+      )}
       <div className="relative ml-14 h-60">
         {geo.ticks.map((t) => (
           <div key={t} className="absolute inset-x-0 border-t border-border/60" style={{ top: `${(geo.y(t) / H) * 100}%` }}>
@@ -74,23 +89,51 @@ export function ValueChart({ points }: { points: ChartPoint[] }) {
           }}
           onPointerLeave={() => setHover(null)}
         >
-          <path d={geo.path} fill="none" stroke="var(--chart-1)" strokeWidth={2} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
+          {benchLabel && geo.benchPath && (
+            <path
+              d={geo.benchPath}
+              fill="none"
+              stroke="var(--muted-foreground)"
+              strokeWidth={1.5}
+              strokeDasharray="5 4"
+              strokeLinejoin="round"
+              vectorEffect="non-scaling-stroke"
+            />
+          )}
+          <path d={geo.path} fill="none" stroke="var(--viz-6)" strokeWidth={2} strokeLinejoin="round" vectorEffect="non-scaling-stroke" />
           {active && hover !== null && (
-            <line x1={geo.x(hover)} x2={geo.x(hover)} y1={0} y2={H} stroke="var(--muted-foreground)" strokeWidth={1} vectorEffect="non-scaling-stroke" />
+            <line
+              x1={geo.x(hover)}
+              x2={geo.x(hover)}
+              y1={0}
+              y2={H}
+              stroke="var(--muted-foreground)"
+              strokeWidth={1}
+              vectorEffect="non-scaling-stroke"
+            />
           )}
         </svg>
         {active && hover !== null && (
           <>
             <div
               className="bg-background pointer-events-none absolute size-2.5 -translate-x-1/2 -translate-y-1/2 rounded-full border-2"
-              style={{ left: `${leftPct}%`, top: `${(geo.y(active.value) / H) * 100}%`, borderColor: "var(--chart-1)" }}
+              style={{ left: `${leftPct}%`, top: `${(geo.y(active.value) / H) * 100}%`, borderColor: "var(--viz-6)" }}
             />
             <div
               className="bg-popover text-popover-foreground pointer-events-none absolute top-0 z-10 rounded-md border px-2.5 py-1.5 text-xs shadow-sm"
               style={leftPct > 60 ? { right: `${100 - leftPct + 1}%` } : { left: `${leftPct + 1}%` }}
             >
               <div className="text-muted-foreground">{dateLabel(active.date)}</div>
-              <div className="font-medium tabular-nums">{formatCurrency(active.value)}</div>
+              <div className="flex justify-between gap-4">
+                <span>Portfolio</span>
+                <span className="font-medium tabular-nums">{formatCurrency(active.value)}</span>
+              </div>
+              {benchLabel && typeof active.bench === "number" && (
+                <div className="flex justify-between gap-4">
+                  <span className="text-muted-foreground">{benchLabel}</span>
+                  <span className="tabular-nums">{formatCurrency(active.bench)}</span>
+                </div>
+              )}
               {active.estimated && <div className="text-muted-foreground">Estimated</div>}
             </div>
           </>

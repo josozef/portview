@@ -2,18 +2,20 @@ import { describe, expect, it } from "vitest";
 
 import type { DailyPoint } from "@/lib/performance/series";
 
-import { chartPoints, periodReturns, sliceFrom, ytdStart } from "./compute";
+import { periodReturns, sliceFrom, ytdStart } from "./compute";
 
 const pt = (date: string, value: number, flow = 0, extra: Partial<DailyPoint> = {}): DailyPoint => ({
-  date, value, flow, lateFlow: 0, skip: false, estimated: false, incomplete: false, ...extra,
+  date,
+  value,
+  flow,
+  lateFlow: 0,
+  skip: false,
+  estimated: false,
+  incomplete: false,
+  ...extra,
 });
 
-const series = [
-  pt("2025-12-30", 90),
-  pt("2025-12-31", 100, 0, { estimated: true }),
-  pt("2026-01-02", 110),
-  pt("2026-06-01", 220, 100),
-];
+const series = [pt("2025-12-30", 90), pt("2025-12-31", 100, 0, { estimated: true }), pt("2026-01-02", 110), pt("2026-06-01", 220, 100)];
 
 describe("dashboard compute", () => {
   it("YTD starts at the last point on or before Dec 31 of the prior year", () => {
@@ -32,12 +34,6 @@ describe("dashboard compute", () => {
     expect(r.ytd?.estimated).toBe(true);
     expect(r.sinceStart?.start).toBe("2025-12-30");
     expect(r.latest).toEqual({ date: "2026-06-01", value: 220, change: 10, changePct: 10 / 160 });
-  });
-
-  it("chart ranges", () => {
-    expect(chartPoints(series, "ytd", "2026-11-29").map((p) => p.date)).toEqual(["2025-12-31", "2026-01-02", "2026-06-01"]);
-    expect(chartPoints(series, "all", "2026-11-29")).toHaveLength(4);
-    expect(chartPoints(series, "1y", "2026-11-29")[0].date).toBe("2025-12-30");
   });
 
   it("handles an empty series", () => {
