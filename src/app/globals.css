@@ -51,6 +51,16 @@
 }
 
 :root {
+  /* Data viz: one green ramp from the logo accent, light to dark (sequential), plus a short colour */
+  --viz-1: #dcfaf1;
+  --viz-2: #b0f2df;
+  --viz-3: #7ee6c8;
+  --viz-4: #3fd0ac;
+  --viz-5: #14ad8c;
+  --viz-6: #0b8a70;
+  --viz-7: #0a5a4c;
+  --viz-ink: #053b30;
+  --viz-short: #e4572e;
   --radius: 0.625rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.145 0 0);

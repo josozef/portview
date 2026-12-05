@@ -126,15 +126,8 @@ function DashboardScreen() {
             <CardTitle>Asset allocation</CardTitle>
             <CardDescription>What your holdings move with, as a share of total value. Select a tile to see its holdings.</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex flex-col gap-4">
             <AllocationTreemap exposure={demoExposure} />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Long / short exposure</CardTitle>
-          </CardHeader>
-          <CardContent>
             <LongShort exposure={demoExposure} />
           </CardContent>
         </Card>

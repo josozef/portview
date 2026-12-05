@@ -123,15 +123,8 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Search> }) {
             <CardTitle>Asset allocation</CardTitle>
             <CardDescription>What your holdings move with, as a share of total value. Select a tile to see its holdings.</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="flex flex-col gap-4">
             <AllocationTreemap exposure={data.exposure} />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Long / short exposure</CardTitle>
-          </CardHeader>
-          <CardContent>
             <LongShort exposure={data.exposure} />
           </CardContent>
         </Card>
