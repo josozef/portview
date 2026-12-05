@@ -51,7 +51,7 @@ describe("buildDailySeries", () => {
       start: "d1",
       end: "d3",
     });
-    expect(points[1].skip).toBe(true);
+    expect(points[1]).toMatchObject({ skip: false, flow: 3, lateFlow: 3 });
     expect(linkReturns(points).twr).toBe(0);
   });
 
@@ -86,7 +86,34 @@ describe("buildDailySeries", () => {
       start: "d1",
       end: "d3",
     });
-    expect(points.map((p) => [p.value, p.skip])).toEqual([[100, false], [101, false], [120, true]]);
+    expect(points.map((p) => [p.value, p.lateFlow])).toEqual([[100, 0], [101, 0], [120, 19]]);
+  });
+
+  it("one account's re-baseline doesn't drop another account's return that day", () => {
+    // "s" moves from estimates to live data on d3 (its jump is not a return); "b" has an entered
+    // year-end value and its live value on d3 is a real gain.
+    const safe = { id: "s", source: "snaptrade" as const, includeInTotals: true };
+    const points = buildDailySeries({
+      accounts: [safe, brokerage],
+      snapshots: [
+        snap("s", "d1", 1000, { isEstimated: true }),
+        snap("s", "d2", 1100, { isEstimated: true }),
+        snap("s", "d3", 1150, { isRebaseline: true }),
+        snap("b", "d0", 100),
+        snap("b", "d2", 300, { isEstimated: true }),
+        snap("b", "d3", 180, { isRebaseline: true }),
+      ],
+      flows: [],
+      start: "d1",
+      end: "d3",
+    });
+    // d2: s +100 on 1100 base. d3: s's +50 jump is an adjustment; b's +80 is a gain.
+    expect(points.map((p) => [p.date, p.value, p.flow])).toEqual([
+      ["d1", 1100, 0],
+      ["d2", 1200, 0],
+      ["d3", 1330, 50],
+    ]);
+    expect(linkReturns(points).twr).toBeCloseTo((1200 / 1100) * (1 + 80 / 1200) - 1, 12);
   });
 
   it("paired internal flows cancel", () => {
