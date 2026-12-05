@@ -36,6 +36,28 @@ const TOP_COUNT = 10;
 const LARGE_CAP = 10e9;
 const MID_CAP = 2e9;
 
+/** EODHD names a few sectors differently for funds and for single stocks; show one name. */
+const SECTOR_ALIASES: Record<string, string> = {
+  "Consumer Cyclicals": "Consumer Cyclical",
+  Financial: "Financial Services",
+  "Health Care": "Healthcare",
+  Materials: "Basic Materials",
+  "Information Technology": "Technology",
+  "Consumer Staples": "Consumer Defensive",
+  "Consumer Discretionary": "Consumer Cyclical",
+};
+
+export function sectorName(name: string): string {
+  const trimmed = name.trim();
+  return SECTOR_ALIASES[trimmed] ?? trimmed;
+}
+
+function bySectorName(weights: Record<string, number>): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const [k, w] of Object.entries(weights)) out[sectorName(k)] = (out[sectorName(k)] ?? 0) + w;
+  return out;
+}
+
 function addTo(map: Map<string, number>, key: string, value: number) {
   if (value) map.set(key, (map.get(key) ?? 0) + value);
 }
@@ -99,7 +121,7 @@ export function buildLookThrough(
         continue;
       }
       covered += p.value;
-      addTo(sectors, prof.sector ?? UNCLASSIFIED, p.value);
+      addTo(sectors, prof.sector ? sectorName(prof.sector) : UNCLASSIFIED, p.value);
       addTo(regions, prof.region ?? UNCLASSIFIED, p.value);
       const cap = prof.market_cap;
       addTo(size, cap === null ? UNCLASSIFIED : cap >= LARGE_CAP ? "large" : cap >= MID_CAP ? "mid" : "small", p.value);
@@ -112,7 +134,7 @@ export function buildLookThrough(
     }
     covered += p.value;
     if (fund.source_updated_at && (!refreshedAt || fund.source_updated_at < refreshedAt)) refreshedAt = fund.source_updated_at;
-    spread(sectors, fund.sector_weights, p.value);
+    spread(sectors, bySectorName(fund.sector_weights), p.value);
     spread(regions, fund.region_weights, p.value);
     spread(size, fund.size_weights, p.value);
     for (const h of fund.holdings) if (h.weight > 0) addTop(h.symbol, h.name, p.value * h.weight, symbol);
@@ -122,7 +144,7 @@ export function buildLookThrough(
   return {
     equityTotal,
     coverage: share(covered),
-    sectors: ranked(sectors, equityTotal, benchmark?.usable ? benchmark.sector_weights : undefined),
+    sectors: ranked(sectors, equityTotal, benchmark?.usable ? bySectorName(benchmark.sector_weights) : undefined),
     regions: ranked(regions, equityTotal),
     size: {
       large: share(size.get("large") ?? 0),

@@ -25,7 +25,10 @@ const spy: FundLite = {
 };
 const nvda: ProfileLite = { symbol: "NVDA", name: "NVIDIA Corp", sector: "Technology", region: "North America", market_cap: 3e12 };
 
-const funds = new Map([["QQQ", qqq], ["SPY", spy]]);
+const funds = new Map([
+  ["QQQ", qqq],
+  ["SPY", spy],
+]);
 const profiles = new Map([["NVDA", nvda]]);
 
 describe("buildLookThrough", () => {
@@ -91,7 +94,12 @@ describe("buildLookThrough gaps", () => {
     expect(lt.size.unclassified).toBeCloseTo(0.1);
   });
   it("treats an unusable fund like a missing one", () => {
-    const lt = buildLookThrough([{ symbol: "FTGC", kind: "etf", value: 100 }], new Map([["FTGC", { ...qqq, symbol: "FTGC", usable: false }]]), profiles, null);
+    const lt = buildLookThrough(
+      [{ symbol: "FTGC", kind: "etf", value: 100 }],
+      new Map([["FTGC", { ...qqq, symbol: "FTGC", usable: false }]]),
+      profiles,
+      null,
+    );
     expect(lt.coverage).toBe(0);
     expect(lt.sectors).toEqual([{ key: "Unclassified", value: 100, pct: 1, vsBenchmark: null }]);
   });
@@ -129,5 +137,33 @@ describe("buildLookThrough profile rows without data", () => {
     const lt = buildLookThrough([{ symbol: "XYZ", kind: "stock", value: 100 }], new Map(), new Map([["XYZ", empty]]), null);
     expect(lt.coverage).toBe(0);
     expect(lt.sectors).toEqual([{ key: "Unclassified", value: 100, pct: 1, vsBenchmark: null }]);
+  });
+});
+
+describe("buildLookThrough sector names", () => {
+  it("merges stock-style and fund-style names for the same sector, and compares with SPY under the same name", () => {
+    const fund: FundLite = {
+      symbol: "QQQ",
+      usable: true,
+      sector_weights: { "Consumer Cyclicals": 1 },
+      region_weights: { "North America": 1 },
+      size_weights: { large: 1 },
+      holdings: [],
+      source_updated_at: "2026-12-01",
+    };
+    const spy: FundLite = { ...fund, symbol: "SPY", sector_weights: { "Consumer Cyclicals": 0.1 } };
+    const amzn: ProfileLite = { symbol: "AMZN", name: "Amazon", sector: "Consumer Cyclical", region: "North America", market_cap: 2e12 };
+    const lt = buildLookThrough(
+      [
+        { symbol: "QQQ", kind: "etf", value: 100 },
+        { symbol: "AMZN", kind: "stock", value: 100 },
+      ],
+      new Map([["QQQ", fund]]),
+      new Map([["AMZN", amzn]]),
+      spy,
+    );
+    expect(lt.sectors).toHaveLength(1);
+    expect(lt.sectors[0]).toMatchObject({ key: "Consumer Cyclical", pct: 1 });
+    expect(lt.sectors[0].vsBenchmark).toBeCloseTo(0.9);
   });
 });
