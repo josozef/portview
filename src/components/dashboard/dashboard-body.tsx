@@ -20,7 +20,8 @@ const asOf = (d: string) =>
 
 /**
  * The dashboard below its controls, in the order of Joe's design: return hero and value chart,
- * risk table and risk/return chart, then the exposure views (which ignore the period).
+ * one risk card (table beside the risk/return chart), then the exposure views (which ignore the period)
+ * in two columns: allocation and sectors, then equity style, top exposures and regions.
  */
 export function DashboardBody({
   perf,
@@ -63,38 +64,30 @@ export function DashboardBody({
         </Card>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-2">
-        <RiskPanel rows={perf.risk} riskFreeAvg={perf.riskFreeAvg} start={perf.start} end={perf.end} estimated={perf.estimated} />
-      </div>
+      <RiskPanel rows={perf.risk} riskFreeAvg={perf.riskFreeAvg} start={perf.start} end={perf.end} estimated={perf.estimated} />
 
-      <div className="grid gap-4 lg:grid-cols-5">
-        <Card className="lg:col-span-3">
-          <CardHeader>
-            <CardTitle>Asset allocation</CardTitle>
-            <CardDescription>
-              What your holdings move with, as a share of total value ({formatCurrency(totalValue)}). Select a tile to see its holdings.
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <AllocationTreemap exposure={exposure} />
-            <LongShort exposure={exposure} />
-          </CardContent>
-        </Card>
-        <div className="lg:col-span-2">
-          <EquityStyleCard lt={lookThrough} totalValue={totalValue} />
-        </div>
-      </div>
-
-      <div className="grid gap-4 lg:grid-cols-5">
-        <div className="lg:col-span-3">
+      <div className="grid items-start gap-4 lg:grid-cols-5">
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-3">
+          <Card>
+            <CardHeader>
+              <CardTitle>Asset allocation</CardTitle>
+              <CardDescription>
+                What your holdings move with, as a share of total value ({formatCurrency(totalValue)}). Select a tile to see its holdings.
+              </CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              <AllocationTreemap exposure={exposure} />
+              <LongShort exposure={exposure} />
+            </CardContent>
+          </Card>
           <SectorExposureCard lt={lookThrough} />
         </div>
-        <div className="lg:col-span-2">
+        <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
+          <EquityStyleCard lt={lookThrough} totalValue={totalValue} />
+          <TopExposuresCard lt={lookThrough} totalValue={totalValue} />
           <RegionExposureCard lt={lookThrough} />
         </div>
       </div>
-
-      <TopExposuresCard lt={lookThrough} totalValue={totalValue} />
     </div>
   );
 }
