@@ -40,7 +40,7 @@ function GroupHeaderRow({ group, showAccount }: { group: GroupHeader; showAccoun
   const unrealized = sumOrNull(group.rows.map((r) => r.unrealized));
   const weight = group.rows.reduce((s, r) => s + r.weight, 0);
   return (
-    <TableRow className="bg-muted/50 hover:bg-muted/50 font-medium">
+    <TableRow className="bg-foreground/6 hover:bg-foreground/6 font-medium">
       <TableCell colSpan={showAccount ? 2 : 1}>
         {group.label}
         {group.detail && <span className="text-muted-foreground ml-2 text-xs font-normal tabular-nums">{group.detail}</span>}

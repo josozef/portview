@@ -57,7 +57,7 @@ export function DividendsTable({
         {groups.map((g) => (
           <Fragment key={g.key}>
             {showGroupHeaders && (
-              <TableRow className="bg-muted/50 hover:bg-muted/50 font-medium">
+              <TableRow className="bg-foreground/6 hover:bg-foreground/6 font-medium">
                 <TableCell colSpan={showAccount ? 2 : 1}>
                   {g.label}
                   {g.detail && <span className="text-muted-foreground ml-2 text-xs font-normal tabular-nums">{g.detail}</span>}
