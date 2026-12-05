@@ -1,7 +1,9 @@
 import { connection } from "next/server";
 import "server-only";
 
-import { allocate, type AllocationRow } from "@/lib/allocation/buckets";
+import { classKeyFor, manualAccountClass } from "@/lib/allocation/classify";
+import { buildExposure, type ExposureInput, type ExposureSummary } from "@/lib/allocation/exposure";
+import { loadClassLookup } from "@/lib/data/classes";
 import { countFlowsNeedingReview } from "@/lib/data/flows";
 import { includedTotal, loadAccounts, loadLatestSnapshots, loadPortfolios } from "@/lib/data/queries";
 import { addDays, etToday } from "@/lib/dates";
@@ -9,7 +11,7 @@ import { portfolioTabs, type PortfolioLite } from "@/lib/portfolios/portfolios";
 import { BENCHMARK_SYMBOLS, BENCHMARKS, benchmarkReturn, type PricePoint } from "@/lib/market/benchmarks";
 import { buildDailySeries, type DailyPoint } from "@/lib/performance/series";
 import type { createClient } from "@/lib/supabase/server";
-import type { PositionKind, Tables } from "@/types/database";
+import type { Tables } from "@/types/database";
 
 import { periodReturns, type DashboardReturns, type PeriodReturn } from "./compute";
 
@@ -37,7 +39,7 @@ export type DashboardData = {
   points: DailyPoint[];
   returns: DashboardReturns;
   benchmarks: BenchmarkColumn[];
-  allocation: AllocationRow[];
+  exposure: ExposureSummary;
   totalValue: number;
   connectionErrors: string[];
   flowsNeedingReview: number;
@@ -119,30 +121,42 @@ export async function loadDashboard(supabase: Supabase, portfolioId: string | nu
   };
   const benchmarks = BENCHMARKS.map((b) => ({ id: b.id, label: b.label, ytd: over(returns.ytd, b.id), sinceStart: over(returns.sinceStart, b.id) }));
 
-  // Allocation over the included accounts' latest values.
+  // Exposure over the included accounts' latest values.
   const included = accounts.filter((a) => a.include_in_totals);
   const totalValue = includedTotal(accounts, latest);
-  const cashByAccount = new Map<string, number>();
   const manualIds = new Set(included.filter((a) => a.source === "manual").map((a) => a.id));
   // Manual accounts count by their entered value (below); their positions are reference only
   // (futures positions carry notional, not value).
-  const allocationPositions: { kind: PositionKind; description: string | null; market_value: number | null }[] = positions
+  const inputs: ExposureInput[] = positions
     .filter((p) => !manualIds.has(p.account_id))
     .map((p) => ({
-    kind: p.kind,
-    description: p.description,
-    market_value: p.market_value === null ? null : Number(p.market_value),
-  }));
+      symbol: p.symbol,
+      kind: p.kind,
+      description: p.description,
+      underlying_symbol: p.underlying_symbol,
+      option_type: p.option_type,
+      market_value: p.market_value === null ? null : Number(p.market_value),
+    }));
+  let cash = 0;
   for (const a of included) {
     const snap = latest.get(a.id);
     if (!snap) continue;
     if (a.source === "manual") {
-      // Manual accounts carry a value but no positions.
-      allocationPositions.push({ kind: a.account_type === "futures" ? "future" : "other", description: null, market_value: Number(snap.total_value) });
+      inputs.push({
+        symbol: `manual:${a.id}`,
+        label: a.display_name,
+        kind: "other",
+        description: null,
+        underlying_symbol: null,
+        option_type: null,
+        market_value: Number(snap.total_value),
+        classified: manualAccountClass(a),
+      });
     } else {
-      cashByAccount.set(a.id, Number(snap.cash_value ?? 0));
+      cash += Number(snap.cash_value ?? 0);
     }
   }
+  const lookup = await loadClassLookup(supabase, inputs.filter((i) => !i.classified).map(classKeyFor));
 
   const includedSet = new Set(includedIds);
   return {
@@ -151,7 +165,7 @@ export async function loadDashboard(supabase: Supabase, portfolioId: string | nu
     points,
     returns,
     benchmarks,
-    allocation: allocate(allocationPositions, cashByAccount, totalValue),
+    exposure: buildExposure(inputs, cash, totalValue, lookup),
     totalValue,
     connectionErrors: (connections.data ?? []).filter((c) => c.status === "error").map((c) => c.last_error ?? "Sync failed"),
     flowsNeedingReview,
@@ -159,4 +173,5 @@ export async function loadDashboard(supabase: Supabase, portfolioId: string | nu
     today,
   };
 }
+
 

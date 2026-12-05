@@ -28,6 +28,15 @@ export type FlowKind =
   | "internal";
 export type FlowStatus = "auto" | "confirmed" | "ignored" | "needs_review";
 export type ConnectionStatus = "active" | "error" | "disabled";
+export type AssetClass = "equities" | "bonds" | "commodities" | "currencies" | "cash" | "other";
+export type SubClass =
+  | "precious_metals"
+  | "industrial_metals"
+  | "energy"
+  | "softs_agriculture"
+  | "broad_commodities"
+  | "fiat"
+  | "crypto";
 
 type Table<Row, Required extends keyof Row> = {
   Row: Row;
@@ -66,6 +75,29 @@ type AccountRow = {
   first_tracked_on: string | null;
   archived_at: string | null;
   dividends_loaded_at: string | null;
+  /** Manual accounts: class for the whole account (migration 20261205000000). */
+  asset_class: AssetClass | null;
+  sub_class: SubClass | null;
+  created_at: string;
+};
+
+type InstrumentClassRow = {
+  symbol: string;
+  asset_class: AssetClass;
+  sub_class: SubClass | null;
+  direction: 1 | -1;
+  tags: string[];
+  look_through: boolean;
+  note: string | null;
+};
+
+type UserInstrumentClassRow = {
+  user_id: string;
+  symbol: string;
+  asset_class: AssetClass;
+  sub_class: SubClass | null;
+  direction: 1 | -1;
+  tags: string[];
   created_at: string;
 };
 
@@ -159,6 +191,8 @@ export type Database = {
       dividend_symbols: Table<{ symbol: string; refreshed_at: string | null; last_error: string | null }, "symbol">;
       risk_free_rates: Table<{ rate_date: string; annual_rate: number }, "rate_date" | "annual_rate">;
       sync_runs: Table<SyncRunRow, "connection_id" | "status">;
+      instrument_classes: Table<InstrumentClassRow, "symbol" | "asset_class">;
+      user_instrument_classes: Table<UserInstrumentClassRow, "symbol" | "asset_class">;
     };
     Views: {
       provider_connections_public: {
