@@ -54,7 +54,8 @@ export function classify(
 ): Classified {
   const rule = lookup(classKeyFor(p));
   if (rule) return { assetClass: rule.asset_class, subClass: rule.sub_class, direction: rule.direction, tags: rule.tags, auto: false };
-  return { assetClass: byKind(p.kind, p.description), subClass: null, direction: 1, tags: [], auto: true };
+  // A stock is an equity: certain enough not to flag. Fund and other fallbacks are guesses.
+  return { assetClass: byKind(p.kind, p.description), subClass: null, direction: 1, tags: [], auto: p.kind !== "stock" };
 }
 
 /**

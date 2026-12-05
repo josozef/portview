@@ -62,7 +62,7 @@ describe("classify", () => {
     expect(classify({ ...base, symbol: "GLD", kind: "etf" }, withUser)).toMatchObject({ assetClass: "other", auto: false });
   });
   it("falls back by kind and marks it automatic", () => {
-    expect(classify({ ...base, symbol: "NVDA", kind: "stock" }, lookup)).toMatchObject({ assetClass: "equities", auto: true });
+    expect(classify({ ...base, symbol: "NVDA", kind: "stock" }, lookup)).toMatchObject({ assetClass: "equities", auto: false });
     expect(classify({ ...base, symbol: "XBND", kind: "etf", description: "ISHARES TREASURY BOND ETF" }, lookup)).toMatchObject({
       assetClass: "bonds",
       auto: true,

@@ -79,8 +79,8 @@ describe("buildExposure", () => {
     expect(u.long.find((s) => s.assetClass === "equities")).toBeUndefined();
   });
   it("lists automatically classified symbols", () => {
-    const a = buildExposure([pos("NVDA", 100, { kind: "stock" })], 0, 100, lookup);
-    expect(a.autoClassified).toEqual(["NVDA"]);
+    const a = buildExposure([pos("NVDA", 100, { kind: "stock" }), pos("XETF", 100)], 0, 200, lookup);
+    expect(a.autoClassified).toEqual(["XETF"]);
   });
   it("returns zero percentages when total value is not positive", () => {
     const z = buildExposure([pos("SPY", 100)], 0, 0, lookup);
