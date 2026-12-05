@@ -71,6 +71,12 @@ describe("classify", () => {
     expect(classify({ ...base, symbol: "T 4 2030", kind: "bond" }, lookup).assetClass).toBe("bonds");
     expect(classify({ ...base, symbol: "SPAXX", kind: "cash_equivalent" }, lookup).assetClass).toBe("cash");
   });
+  it("treats an option on an unknown underlying as equities, flagged", () => {
+    expect(classify({ ...base, symbol: "NVDA 261218P00160000", kind: "option", underlying_symbol: "NVDA" }, lookup)).toMatchObject({
+      assetClass: "equities",
+      auto: true,
+    });
+  });
   it("leaves unknown other kinds unclassified", () => {
     expect(classify({ ...base, symbol: "WEIRD", kind: "other" }, lookup)).toMatchObject({ assetClass: "unclassified", auto: true });
     expect(classify({ ...base, symbol: "/ZZH7", kind: "future" }, lookup)).toMatchObject({ assetClass: "unclassified", auto: true });

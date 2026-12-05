@@ -34,6 +34,7 @@ const BOND_FUND = /\b(bond|treasury|aggregate|income|fixed)\b/i;
 function byKind(kind: PositionKind, description: string | null): ClassKey {
   switch (kind) {
     case "stock":
+    case "option": // most underlyings are stocks; flagged so a fund underlying can be classified
       return "equities";
     case "etf":
     case "mutual_fund":

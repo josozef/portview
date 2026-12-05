@@ -24,7 +24,7 @@ const CLASS_COLOR: Record<ClassKey, string> = {
 function tileColor(s: Pick<ExposureSlice, "assetClass" | "subClass">): string {
   const subs = s.assetClass === "commodities" || s.assetClass === "currencies" ? SUB_CLASSES[s.assetClass] : [];
   const index = s.subClass ? Math.max(0, subs.indexOf(s.subClass)) : 0;
-  const strength = s.assetClass === "cash" || s.assetClass === "unclassified" ? 22 : 62 - index * 9;
+  const strength = s.assetClass === "cash" || s.assetClass === "unclassified" ? 22 : 52 - index * 8;
   return `color-mix(in oklch, ${CLASS_COLOR[s.assetClass]} ${strength}%, var(--background))`;
 }
 
@@ -73,13 +73,23 @@ export function AllocationTreemap({ exposure }: { exposure: ExposureSummary }) {
                 <>
                   <span className="font-medium">{label}</span>
                   <span className="tabular-nums">{pct.format(t.slice.pct)}</span>
-                  {t.h > 24 && <span className="text-muted-foreground tabular-nums">{formatCurrency(t.slice.value)}</span>}
+                  {t.h > 24 && <span className="tabular-nums opacity-75">{formatCurrency(t.slice.value)}</span>}
                 </>
               )}
             </button>
           );
         })}
       </div>
+
+      <ul className="flex flex-wrap gap-x-4 gap-y-1 text-xs">
+        {slices.map((sl) => (
+          <li key={`${sl.assetClass}:${sl.subClass ?? ""}`} className="flex items-center gap-1.5">
+            <span className="inline-block size-2.5 rounded-sm" style={{ background: tileColor(sl) }} aria-hidden />
+            {classLabel(sl.assetClass, sl.subClass)}
+            <span className="text-muted-foreground tabular-nums">{pct.format(sl.pct)}</span>
+          </li>
+        ))}
+      </ul>
 
       {selected && (
         <div className="rounded-md border p-3 text-sm">
