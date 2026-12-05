@@ -1,6 +1,6 @@
 # Diversification dashboard
 
-Date: 2026-12-05 · Status: draft for approval
+Date: 2026-12-05 · Status: approved by Joe 2026-12-05
 
 ## Intent
 
@@ -128,7 +128,7 @@ Joe's ETFs, seeded:
 |---|---|---|
 | SPY, QQQ, MCHI, INDA, TAN | Equities | look-through |
 | COPX, REMX | Equities | tag commodity-linked, look-through |
-| HEFT | Equities (until checked) | Hedgeye Fourth Turning, active multi-asset; confirm from its holdings |
+| HEFT | Other (multi-asset) | Hedgeye Fourth Turning, fund of funds with shorts; no look-through |
 | STOT | Bonds | look-through |
 | TBF | Bonds, direction −1 | inverse 20+yr Treasury; no look-through |
 | GLD, SLV | Commodities / Precious metals | trusts, no look-through |
@@ -159,8 +159,8 @@ value is about zero and the account's net liq is collateral. The long/short
 panel notes "futures exposure not included (market value)". Other manual
 accounts count as Unclassified until given an asset class: a nullable
 `accounts.asset_class` (and `sub_class`), set in the manual account form,
-overrides both defaults (my call; pending Joe's answer on the futures
-account).
+overrides both defaults (futures as Cash agreed with Joe; the override is
+my call).
 
 **Percent base.** Every percentage in release 1 is a share of **total value**
 (the included accounts' net liq, cash included), so Long can exceed 100% and
@@ -185,6 +185,26 @@ also of total value (my call).
   from the selected accounts.
 
 ### Release 2: look inside funds
+
+**Coverage check (2026-12-05, Joe's key, `fundamentals/{SYM}.US`, 10 requests
+per call):** equity ETFs (SPY, QQQ, MCHI, INDA, TAN, REMX, COPX) return full
+holdings (Code, Exchange, Name, Sector, Industry, Country, Region, Assets_%),
+Sector_Weights, World_Regions and Market_Capitalisation buckets (Mega, Big,
+Medium, Small, Micro). GLD, SLV, IBIT, BITO, FTGC, STOT and TBF return one
+placeholder holding and empty weights, so the symbol map handles them, as
+designed. HEFT is a fund of funds (top holdings are Treasury, money market,
+managed-futures and commodity ETFs) with 28 negative-weight shorts: its row
+becomes **Other / multi-asset, no look-through**. Valuations_Growth is null
+for every fund and there are no style fields, so the **style box is size
+only**. Holdings have no as-of date; show `General.UpdatedAt` as "refreshed".
+A fund that returns ≤ 1 holding and all-zero sector weights counts as no
+usable look-through. Go: coverage is above the 80% bar.
+
+**Sector names follow EODHD's (Morningstar-style) list**, not GICS: Basic
+Materials, Consumer Cyclicals, Financial Services, Real Estate, Communication
+Services, Energy, Industrials, Technology, Consumer Defensive, Healthcare,
+Utilities. Stocks held directly use `General.Sector`, which uses the same
+names. This replaces "11 GICS names" below.
 
 - `src/lib/market/eodhd.ts`: provider module behind an interface
   (`getFundExposure(symbol)`, `getSecurityProfile(symbol)`) so SEC N-PORT can
