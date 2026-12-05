@@ -53,7 +53,7 @@ describe("buildLookThrough", () => {
     expect(lt.sectors.at(-1)!.value).toBeCloseTo(500);
   });
   it("sorts sectors largest first", () => {
-    expect(lt.sectors.map((s) => s.key)).toEqual(["Technology", "Consumer Cyclicals", "Communication Services", "Unclassified"]);
+    expect(lt.sectors.map((s) => s.key)).toEqual(["Technology", "Consumer Cyclical", "Communication Services", "Unclassified"]);
   });
   it("compares sectors with the S&P 500", () => {
     const tech = lt.sectors.find((s) => s.key === "Technology")!;
