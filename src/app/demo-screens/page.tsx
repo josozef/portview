@@ -12,6 +12,7 @@ import { HoldingsTable } from "@/components/holdings/holdings-table";
 import { navItems } from "@/components/layout/nav-items";
 import { PageHeader } from "@/components/page-header";
 import { SegmentedLinks } from "@/components/segmented-links";
+import { UrlSelect } from "@/components/url-select";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { CHART_RANGES } from "@/lib/dashboard/compute";
@@ -141,14 +142,9 @@ function HoldingsToolbar({ view }: { view: string }) {
         <span className="text-muted-foreground"> · as of {DEMO_TODAY}</span>
       </p>
       <div className="flex items-center gap-6">
-        <div className="flex items-center gap-2">
-          <span className="text-muted-foreground text-xs">View</span>
-          <SegmentedLinks label="View" options={seg(["Detailed", "Dividends"], view)} />
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="text-muted-foreground text-xs">Group by</span>
-          <SegmentedLinks label="Group by" options={seg(["None", "Account", "Portfolio"], "Account")} />
-        </div>
+        <UrlSelect label="Account" value="all" options={[{ value: "all", label: "All accounts", href: "#" }]} />
+        <UrlSelect label="View" value={view} options={["Detailed", "Dividends"].map((v) => ({ value: v, label: v, href: "#" }))} />
+        <UrlSelect label="Group by" value="Account" options={["None", "Account", "Portfolio"].map((v) => ({ value: v, label: v, href: "#" }))} />
       </div>
     </div>
   );
@@ -160,11 +156,7 @@ function HoldingsScreen() {
       <PageHeader title="Holdings" description="Current positions across your accounts." />
       <div className="flex flex-col gap-4">
         <HoldingsToolbar view="Detailed" />
-        <Card>
-          <CardContent>
-            <HoldingsTable groups={demoGroupsByAccount(demoHoldingRows)} showAccount={false} showGroupHeaders />
-          </CardContent>
-        </Card>
+        <HoldingsTable groups={demoGroupsByAccount(demoHoldingRows)} showAccount={false} showGroupHeaders />
       </div>
     </Frame>
   );
@@ -177,11 +169,7 @@ function DividendsScreen() {
       <div className="flex flex-col gap-4">
         <HoldingsToolbar view="Dividends" />
         <DividendSummary totals={demoYearTotals} />
-        <Card>
-          <CardContent>
-            <DividendsTable groups={demoGroupsByAccount(demoDividendRows)} showAccount={false} showGroupHeaders sort="income" sortHref={() => "#"} />
-          </CardContent>
-        </Card>
+        <DividendsTable groups={demoGroupsByAccount(demoDividendRows)} showAccount={false} showGroupHeaders sort="income" sortHref={() => "#"} />
       </div>
     </Frame>
   );
