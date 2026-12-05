@@ -1,5 +1,5 @@
-import { Fragment } from "react";
 
+import { groupHeaderRow, stickyHeader, stickyHeaderContainer } from "@/components/holdings/sticky-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { sumOrNull } from "@/lib/holdings/groups";
 import type { HoldingRow } from "@/lib/holdings/rows";
@@ -40,7 +40,7 @@ function GroupHeaderRow({ group, showAccount }: { group: GroupHeader; showAccoun
   const unrealized = sumOrNull(group.rows.map((r) => r.unrealized));
   const weight = group.rows.reduce((s, r) => s + r.weight, 0);
   return (
-    <TableRow className="bg-foreground/6 hover:bg-foreground/6 font-medium">
+    <TableRow className={groupHeaderRow}>
       <TableCell colSpan={showAccount ? 2 : 1}>
         {group.label}
         {group.detail && <span className="text-muted-foreground ml-2 text-xs font-normal tabular-nums">{group.detail}</span>}
@@ -85,8 +85,8 @@ export function HoldingsTable({
 }) {
   const columns = showAccount ? 8 : 7;
   return (
-    <Table>
-      <TableHeader>
+    <Table containerClassName={stickyHeaderContainer}>
+      <TableHeader className={stickyHeader}>
         <TableRow>
           <TableHead>Holding</TableHead>
           {showAccount && <TableHead>Account</TableHead>}
@@ -98,22 +98,20 @@ export function HoldingsTable({
           <TableHead className="text-right">Weight</TableHead>
         </TableRow>
       </TableHeader>
-      <TableBody>
-        {groups.map((g) => (
-          <Fragment key={g.key}>
-            {showGroupHeaders && <GroupHeaderRow group={g} showAccount={showAccount} />}
-            {g.rows.length ? (
-              g.rows.map((r) => <HoldingRowCells key={r.id} r={r} showAccount={showAccount} />)
-            ) : (
-              <TableRow>
-                <TableCell colSpan={columns} className="text-muted-foreground text-sm">
-                  No positions.
-                </TableCell>
-              </TableRow>
-            )}
-          </Fragment>
-        ))}
-      </TableBody>
+      {groups.map((g) => (
+        <TableBody key={g.key}>
+          {showGroupHeaders && <GroupHeaderRow group={g} showAccount={showAccount} />}
+          {g.rows.length ? (
+            g.rows.map((r) => <HoldingRowCells key={r.id} r={r} showAccount={showAccount} />)
+          ) : (
+            <TableRow>
+              <TableCell colSpan={columns} className="text-muted-foreground text-sm">
+                No positions.
+              </TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      ))}
     </Table>
   );
 }

@@ -1,7 +1,7 @@
 import Link from "next/link";
-import { Fragment } from "react";
 
 import { Instrument, type GroupHeader } from "@/components/holdings/holdings-table";
+import { groupHeaderRow, stickyHeader, stickyHeaderContainer } from "@/components/holdings/sticky-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { DividendRow, DividendSort } from "@/lib/dividends/compute";
 import { sumOrNull } from "@/lib/holdings/groups";
@@ -38,8 +38,8 @@ export function DividendsTable({
 }) {
   const columns = showAccount ? 10 : 9;
   return (
-    <Table>
-      <TableHeader>
+    <Table containerClassName={stickyHeaderContainer}>
+      <TableHeader className={stickyHeader}>
         <TableRow>
           <TableHead>Holding</TableHead>
           {showAccount && <TableHead>Account</TableHead>}
@@ -53,47 +53,45 @@ export function DividendsTable({
           <TableHead className="text-right">Received (12 mo)</TableHead>
         </TableRow>
       </TableHeader>
-      <TableBody>
-        {groups.map((g) => (
-          <Fragment key={g.key}>
-            {showGroupHeaders && (
-              <TableRow className="bg-foreground/6 hover:bg-foreground/6 font-medium">
-                <TableCell colSpan={showAccount ? 2 : 1}>
-                  {g.label}
-                  {g.detail && <span className="text-muted-foreground ml-2 text-xs font-normal tabular-nums">{g.detail}</span>}
+      {groups.map((g) => (
+        <TableBody key={g.key}>
+          {showGroupHeaders && (
+            <TableRow className={groupHeaderRow}>
+              <TableCell colSpan={showAccount ? 2 : 1}>
+                {g.label}
+                {g.detail && <span className="text-muted-foreground ml-2 text-xs font-normal tabular-nums">{g.detail}</span>}
+              </TableCell>
+              <TableCell colSpan={6} />
+              <TableCell className="text-muted-foreground text-right tabular-nums">{money(sumOrNull(g.rows.map((r) => r.estAnnualIncome)))}</TableCell>
+              <TableCell className="text-right tabular-nums">{formatCurrency(g.rows.reduce((s, r) => s + r.received12m, 0))}</TableCell>
+            </TableRow>
+          )}
+          {g.rows.length ? (
+            g.rows.map((r) => (
+              <TableRow key={r.id}>
+                <TableCell>
+                  <Instrument row={r} />
                 </TableCell>
-                <TableCell colSpan={6} />
-                <TableCell className="text-muted-foreground text-right tabular-nums">{money(sumOrNull(g.rows.map((r) => r.estAnnualIncome)))}</TableCell>
-                <TableCell className="text-right tabular-nums">{formatCurrency(g.rows.reduce((s, r) => s + r.received12m, 0))}</TableCell>
+                {showAccount && <TableCell className="text-muted-foreground">{r.accountName}</TableCell>}
+                <TableCell className="text-right tabular-nums">{units.format(r.units)}</TableCell>
+                <TableCell className="text-right tabular-nums">{money(r.price)}</TableCell>
+                <TableCell className="text-right tabular-nums">{money(r.annualPerShare)}</TableCell>
+                <TableCell className="text-muted-foreground">{r.frequency ?? "—"}</TableCell>
+                <TableCell className="text-right tabular-nums">{percent(r.yield)}</TableCell>
+                <TableCell className="text-right tabular-nums">{percent(r.yieldOnCost)}</TableCell>
+                <TableCell className="text-muted-foreground text-right tabular-nums">{money(r.estAnnualIncome)}</TableCell>
+                <TableCell className="text-right tabular-nums">{r.received12m ? formatCurrency(r.received12m) : "—"}</TableCell>
               </TableRow>
-            )}
-            {g.rows.length ? (
-              g.rows.map((r) => (
-                <TableRow key={r.id}>
-                  <TableCell>
-                    <Instrument row={r} />
-                  </TableCell>
-                  {showAccount && <TableCell className="text-muted-foreground">{r.accountName}</TableCell>}
-                  <TableCell className="text-right tabular-nums">{units.format(r.units)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{money(r.price)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{money(r.annualPerShare)}</TableCell>
-                  <TableCell className="text-muted-foreground">{r.frequency ?? "—"}</TableCell>
-                  <TableCell className="text-right tabular-nums">{percent(r.yield)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{percent(r.yieldOnCost)}</TableCell>
-                  <TableCell className="text-muted-foreground text-right tabular-nums">{money(r.estAnnualIncome)}</TableCell>
-                  <TableCell className="text-right tabular-nums">{r.received12m ? formatCurrency(r.received12m) : "—"}</TableCell>
-                </TableRow>
-              ))
-            ) : (
-              <TableRow>
-                <TableCell colSpan={columns} className="text-muted-foreground text-sm">
-                  No dividend-paying positions.
-                </TableCell>
-              </TableRow>
-            )}
-          </Fragment>
-        ))}
-      </TableBody>
+            ))
+          ) : (
+            <TableRow>
+              <TableCell colSpan={columns} className="text-muted-foreground text-sm">
+                No dividend-paying positions.
+              </TableCell>
+            </TableRow>
+          )}
+        </TableBody>
+      ))}
     </Table>
   );
 }
