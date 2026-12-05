@@ -28,6 +28,8 @@ export type ExposureSummary = {
   totalValue: number;
   cash: number;
   cashPct: number;
+  /** Manual accounts counted as cash (the futures account). */
+  cashItems: { symbol: string; value: number }[];
   long: ExposureSlice[];
   short: ExposureSlice[];
   longPct: number;
@@ -67,6 +69,7 @@ export function buildExposure(inputs: ExposureInput[], cash: number, totalValue:
   const short = new Map<string, ExposureSlice>();
   const auto = new Set<string>();
   let cashTotal = cash;
+  const cashItems: { symbol: string; value: number }[] = [];
   let commodityLinked = 0;
   let unclassifiedValue = 0;
 
@@ -78,6 +81,7 @@ export function buildExposure(inputs: ExposureInput[], cash: number, totalValue:
     const name = p.label ?? p.symbol;
     if (c.assetClass === "cash") {
       cashTotal += value;
+      cashItems.push({ symbol: name, value });
       continue;
     }
     if (c.auto) auto.add(name);
@@ -87,7 +91,9 @@ export function buildExposure(inputs: ExposureInput[], cash: number, totalValue:
     const key = `${c.assetClass}:${c.subClass ?? ""}`;
     const slice = side.get(key) ?? { assetClass: c.assetClass, subClass: c.subClass, value: 0, pct: 0, items: [] };
     slice.value += value;
-    slice.items.push({ symbol: name, value });
+    const same = slice.items.find((i) => i.symbol === name);
+    if (same) same.value += value;
+    else slice.items.push({ symbol: name, value });
     side.set(key, slice);
   }
 
@@ -101,6 +107,7 @@ export function buildExposure(inputs: ExposureInput[], cash: number, totalValue:
     totalValue,
     cash: cashTotal,
     cashPct: share(cashTotal),
+    cashItems,
     long: longSlices,
     short: shortSlices,
     longPct: share(longSum),
@@ -113,4 +120,13 @@ export function buildExposure(inputs: ExposureInput[], cash: number, totalValue:
     unclassifiedValue,
     unclassifiedPct: share(unclassifiedValue),
   };
+}
+
+/**
+ * Treemap tiles: long slices plus a Cash tile when cash is positive. Negative cash (margin)
+ * can't be a tile, so it is returned separately to show beside the shorts.
+ */
+export function treemapSlices(e: ExposureSummary): { tiles: ExposureSlice[]; negativeCash: ExposureSlice | null } {
+  const cash: ExposureSlice = { assetClass: "cash", subClass: null, value: e.cash, pct: e.cashPct, items: e.cashItems };
+  return { tiles: e.cash > 0 ? [...e.long, cash] : e.long, negativeCash: e.cash < 0 ? cash : null };
 }

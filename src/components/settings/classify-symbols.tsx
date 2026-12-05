@@ -45,7 +45,7 @@ export function ClassifySymbols({ rows }: { rows: SymbolClassRow[] }) {
 }
 
 /** Asset class for a whole manual account; blank means the default (futures account → Cash). */
-export function ManualAccountClassForm({ accountId, value }: { accountId: string; value: string }) {
+export function ManualAccountClassForm({ accountId, value, isFutures }: { accountId: string; value: string; isFutures: boolean }) {
   const [state, save] = useActionState<ActionState, FormData>(saveManualAccountClass.bind(null, accountId), null);
   return (
     <form action={save} className="flex flex-wrap items-center gap-3 text-sm">
@@ -53,7 +53,7 @@ export function ManualAccountClassForm({ accountId, value }: { accountId: string
         Asset class
       </label>
       <select id={`class-${accountId}`} name="asset_class" defaultValue={value} className={selectClass}>
-        <option value="">Default (futures account counts as Cash)</option>
+        <option value="">{isFutures ? "Default (counts as Cash)" : "Default (Unclassified)"}</option>
         {CLASS_CHOICES.map((c) => (
           <option key={c.value} value={c.value}>
             {c.label}

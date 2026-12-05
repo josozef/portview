@@ -155,7 +155,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Search>
                   </p>
                 </div>
                 <UpdateValueForm accountId={a.id} defaultDate={defaultDate} />
-                <ManualAccountClassForm accountId={a.id} value={a.asset_class ? choiceValue(a.asset_class, a.sub_class) : ""} />
+                <ManualAccountClassForm accountId={a.id} value={a.asset_class ? choiceValue(a.asset_class, a.sub_class) : ""} isFutures={a.account_type === "futures"} />
                 <ManualPositionsEditor
                   accountId={a.id}
                   initial={(manualPositions ?? [])

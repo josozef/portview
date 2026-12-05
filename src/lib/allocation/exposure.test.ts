@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { makeLookup } from "./classify";
-import { buildExposure, exposureOf, type ExposureInput } from "./exposure";
+import { buildExposure, exposureOf, treemapSlices, type ExposureInput } from "./exposure";
 
 const lookup = makeLookup(
   [
@@ -110,5 +110,36 @@ describe("buildExposure", () => {
     );
     expect(m.autoClassified).toEqual(["Crypto wallet"]);
     expect(m.long[0].items[0].symbol).toBe("Crypto wallet");
+  });
+});
+
+describe("buildExposure items", () => {
+  it("merges the same symbol held in two accounts", () => {
+    const e = buildExposure([pos("GLD", 100), pos("GLD", 200)], 0, 300, lookup);
+    expect(e.long[0].items).toEqual([{ symbol: "GLD", value: 300 }]);
+  });
+});
+
+describe("treemapSlices", () => {
+  it("adds positive cash as a tile", () => {
+    const e = buildExposure([pos("SPY", 900)], 100, 1000, lookup);
+    const t = treemapSlices(e);
+    expect(t.tiles.map((s) => s.assetClass)).toEqual(["equities", "cash"]);
+    expect(t.negativeCash).toBeNull();
+  });
+  it("reports negative cash (margin) separately", () => {
+    const e = buildExposure([pos("SPY", 1500)], -500, 1000, lookup);
+    const t = treemapSlices(e);
+    expect(t.tiles.map((s) => s.assetClass)).toEqual(["equities"]);
+    expect(t.negativeCash).toMatchObject({ value: -500, pct: -0.5 });
+  });
+  it("lists manual accounts counted as cash in the cash tile", () => {
+    const e = buildExposure(
+      [pos("manual:f", 300, { kind: "other", label: "Futures", classified: { assetClass: "cash", subClass: null, direction: 1, tags: [], auto: false } })],
+      700,
+      1000,
+      lookup,
+    );
+    expect(treemapSlices(e).tiles[0].items).toEqual([{ symbol: "Futures", value: 300 }]);
   });
 });
