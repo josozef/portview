@@ -11,9 +11,11 @@ export function displaySymbol(code: string): string {
   return code.trim().toUpperCase().replace(/-/g, ".");
 }
 
+const FETCH_TIMEOUT_MS = 15_000;
+
 export async function fetchEodhdFundamentals(symbol: string, apiKey: string): Promise<unknown> {
   const url = `https://eodhd.com/api/fundamentals/${encodeURIComponent(eodhdCode(symbol))}?api_token=${encodeURIComponent(apiKey)}&fmt=json`;
-  const res = await fetch(url, { cache: "no-store" });
+  const res = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(FETCH_TIMEOUT_MS) });
   if (!res.ok) throw new Error(`EODHD ${res.status} for ${symbol}`);
   return res.json();
 }

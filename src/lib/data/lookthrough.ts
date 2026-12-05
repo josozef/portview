@@ -17,7 +17,7 @@ export async function loadLookThroughData(
   const [funds, profiles] = await Promise.all([
     supabase.from("fund_exposures").select("symbol, usable, sector_weights, region_weights, size_weights, holdings, source_updated_at").in("symbol", fundList),
     stockList.length
-      ? supabase.from("security_profiles").select("symbol, name, sector, region, market_cap").in("symbol", stockList).is("last_error", null)
+      ? supabase.from("security_profiles").select("symbol, name, sector, region, market_cap").in("symbol", stockList)
       : Promise.resolve({ data: [], error: null }),
   ]);
   if (funds.error) throw new Error(funds.error.message);

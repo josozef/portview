@@ -122,3 +122,12 @@ describe("buildLookThrough gaps", () => {
     expect(lt.sectors.map((s) => s.key)).toEqual(["Industrials", "Unclassified"]);
   });
 });
+
+describe("buildLookThrough profile rows without data", () => {
+  it("counts a stock whose profile only ever failed as not covered", () => {
+    const empty: ProfileLite = { symbol: "XYZ", name: null, sector: null, region: null, market_cap: null };
+    const lt = buildLookThrough([{ symbol: "XYZ", kind: "stock", value: 100 }], new Map(), new Map([["XYZ", empty]]), null);
+    expect(lt.coverage).toBe(0);
+    expect(lt.sectors).toEqual([{ key: "Unclassified", value: 100, pct: 1, vsBenchmark: null }]);
+  });
+});

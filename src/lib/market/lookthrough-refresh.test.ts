@@ -74,4 +74,24 @@ describe("refreshLookThrough", () => {
     expect(store.funds.get("QQQ")).toMatchObject({ last_error: "EODHD 404 for QQQ" });
     expect(store.profiles.get("NVDA")).toMatchObject({ sector: "Technology", region: "North America", market_cap: 3e12 });
   });
+
+  it("treats an empty response as a failure so good data is kept", async () => {
+    const store = memoryStore();
+    const result = await refreshLookThrough(store, "key", NOW, async () => ({}));
+    expect(result).toEqual({ refreshed: 0, failed: 3 });
+    expect(store.funds.get("SPY")).toEqual({ symbol: "SPY", refreshed_at: expect.any(String), last_error: "EODHD empty response for SPY" });
+    expect(store.profiles.get("NVDA")).toMatchObject({ last_error: "EODHD empty response for NVDA" });
+  });
+
+  it("stops starting new symbols once the deadline has passed", async () => {
+    const store = memoryStore();
+    let t = 0;
+    const fetcher = async () => {
+      t += 100;
+      return spy;
+    };
+    const result = await refreshLookThrough(store, "key", NOW, fetcher, { deadline: 150, clock: () => t });
+    expect(result).toEqual({ refreshed: 2, failed: 0 });
+    expect(store.profiles.size).toBe(0);
+  });
 });

@@ -58,7 +58,17 @@ export async function refreshLookThrough(
   apiKey: string,
   now: Date,
   fetcher: (symbol: string, apiKey: string) => Promise<unknown> = fetchEodhdFundamentals,
+  opts: { deadline?: number; clock?: () => number } = {},
 ): Promise<{ refreshed: number; failed: number }> {
+  const clock = opts.clock ?? Date.now;
+  const timeUp = () => opts.deadline !== undefined && clock() >= opts.deadline;
+  /** EODHD answers unknown symbols with `{}`; storing that would wipe the last good data. */
+  const fetchChecked = async (symbol: string) => {
+    const raw = await fetcher(symbol, apiKey);
+    const general = raw && typeof raw === "object" ? (raw as { General?: unknown }).General : undefined;
+    if (!general || typeof general !== "object") throw new Error(`EODHD empty response for ${symbol}`);
+    return raw;
+  };
   const positions = await store.heldPositions();
   const fundSymbols = positions.filter((p) => FUND_KINDS.includes(p.kind)).map((p) => p.symbol.trim().toUpperCase());
   const [lookThrough, fundStamps, profileStamps] = await Promise.all([
@@ -71,8 +81,9 @@ export async function refreshLookThrough(
   let refreshed = 0;
   let failed = 0;
   for (const symbol of funds) {
+    if (timeUp()) return { refreshed, failed };
     try {
-      const f = parseFund(await fetcher(symbol, apiKey));
+      const f = parseFund(await fetchChecked(symbol));
       await store.saveFund(symbol, {
         symbol,
         usable: f.usable,
@@ -92,8 +103,9 @@ export async function refreshLookThrough(
     }
   }
   for (const symbol of stocks) {
+    if (timeUp()) return { refreshed, failed };
     try {
-      const s = parseStock(await fetcher(symbol, apiKey));
+      const s = parseStock(await fetchChecked(symbol));
       await store.saveProfile(symbol, {
         symbol,
         name: s.name,

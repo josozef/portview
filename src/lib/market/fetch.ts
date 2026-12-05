@@ -15,5 +15,6 @@ export async function fetchMarketData(db: AdminClient, now: Date): Promise<void>
     if (fred) await syncMarketData(db, { tiingo, fred });
     await refreshDividendHistory(db, tiingo, now);
   }
-  if (eodhd) await refreshLookThrough(supabaseLookThroughStore(db), eodhd, now);
+  // Stop starting new symbols 60s before the cron's 300s limit (measured from when the run began).
+  if (eodhd) await refreshLookThrough(supabaseLookThroughStore(db), eodhd, now, undefined, { deadline: now.getTime() + 240_000 });
 }

@@ -93,7 +93,8 @@ export function buildLookThrough(
     if (p.kind === "stock") {
       const prof = profiles.get(symbol);
       addTop(symbol, prof?.name ?? null, p.value, "direct");
-      if (!prof) {
+      // A row that only ever failed to refresh has no data at all.
+      if (!prof || (prof.sector === null && prof.region === null && prof.market_cap === null)) {
         for (const m of [sectors, regions, size]) addTo(m, UNCLASSIFIED, p.value);
         continue;
       }
