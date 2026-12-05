@@ -10,6 +10,7 @@ import type { DashboardReturns } from "@/lib/dashboard/compute";
 import type { BenchmarkColumn } from "@/lib/dashboard/load";
 import type { DividendRow, Frequency, YearTotals } from "@/lib/dividends/compute";
 import type { HoldingRow } from "@/lib/holdings/rows";
+import { buildLookThrough, type FundLite, type LookThrough, type ProfileLite } from "@/lib/lookthrough/compute";
 import type { Tables } from "@/types/database";
 import { formatCurrency } from "@/lib/utils";
 
@@ -35,7 +36,6 @@ function weekdays(from: string, to: string): string[] {
   }
   return out;
 }
-
 
 /** A daily value series from Dec 31 to today: a random walk with a spring dip, scaled to the start and end values. */
 export function demoChartPoints(): ChartPoint[] {
@@ -89,7 +89,15 @@ type Seed = {
 
 const SEEDS: Seed[] = [
   { account: "acct-brokerage", symbol: "VTI", description: "Vanguard Total Stock Market ETF", kind: "etf", units: 412, price: 318.42, cost: 98_640 },
-  { account: "acct-brokerage", symbol: "VXUS", description: "Vanguard Total International Stock ETF", kind: "etf", units: 640, price: 71.85, cost: 39_920 },
+  {
+    account: "acct-brokerage",
+    symbol: "VXUS",
+    description: "Vanguard Total International Stock ETF",
+    kind: "etf",
+    units: 640,
+    price: 71.85,
+    cost: 39_920,
+  },
   { account: "acct-brokerage", symbol: "AAPL", description: "Apple Inc.", kind: "stock", units: 85, price: 241.6, cost: 13_175 },
   { account: "acct-brokerage", symbol: "MSFT", description: "Microsoft Corp.", kind: "stock", units: 40, price: 488.3, cost: 15_420 },
   { account: "acct-roth", symbol: "SCHD", description: "Schwab US Dividend Equity ETF", kind: "etf", units: 1_150, price: 29.12, cost: 30_475 },
@@ -155,8 +163,7 @@ function buildRows(): HoldingRow[] {
 export const demoHoldingRows = buildRows();
 
 /** Total value: every position plus every account's cash, so all screens agree. */
-const END_VALUE =
-  Math.round((demoHoldingRows.reduce((s, r) => s + (r.marketValue ?? 0), 0) + ACCOUNTS.reduce((s, a) => s + a.cash, 0)) * 100) / 100;
+const END_VALUE = Math.round((demoHoldingRows.reduce((s, r) => s + (r.marketValue ?? 0), 0) + ACCOUNTS.reduce((s, a) => s + a.cash, 0)) * 100) / 100;
 
 export const demoTotals = {
   totalValue: END_VALUE,
@@ -171,8 +178,6 @@ export const demoReturns: DashboardReturns = {
   ytd: { start: YTD_BASE, end: DEMO_TODAY, twr: demoTotals.ytdTwr, dollarGain: demoTotals.ytdGain, estimated: false, incomplete: false },
   sinceStart: { start: "2024-12-31", end: DEMO_TODAY, twr: 0.3127, dollarGain: 109_884.5, estimated: false, incomplete: false },
 };
-
-
 
 function accountValue(id: string): number {
   const account = ACCOUNTS.find((a) => a.id === id)!;
@@ -193,7 +198,13 @@ const DEMO_CLASSES = makeLookup(
     { symbol: "BND", asset_class: "bonds", sub_class: null, direction: 1, tags: [] },
     { symbol: "GLD", asset_class: "commodities", sub_class: "precious_metals", direction: 1, tags: [] },
     { symbol: "IBIT", asset_class: "currencies", sub_class: "crypto", direction: 1, tags: [] },
-    ...["VTI", "VXUS", "SCHD", "VNQ", "QQQ", "SPY"].map((symbol) => ({ symbol, asset_class: "equities" as const, sub_class: null, direction: 1 as const, tags: [] })),
+    ...["VTI", "VXUS", "SCHD", "VNQ", "QQQ", "SPY"].map((symbol) => ({
+      symbol,
+      asset_class: "equities" as const,
+      sub_class: null,
+      direction: 1 as const,
+      tags: [],
+    })),
   ],
   [],
 );
@@ -211,6 +222,141 @@ export const demoExposure: ExposureSummary = (() => {
   }));
   return buildExposure(inputs, cash, total, DEMO_CLASSES);
 })();
+
+// ---------------------------------------------------------------------------
+// Look-through (made-up fund weights; not real fund data)
+
+function demoFund(
+  symbol: string,
+  sectors: Record<string, number>,
+  regions: FundLite["region_weights"],
+  size: FundLite["size_weights"],
+  holdings: [string, string, string, number][],
+): FundLite {
+  return {
+    symbol,
+    usable: true,
+    sector_weights: sectors,
+    region_weights: regions,
+    size_weights: size,
+    holdings: holdings.map(([s, name, sector, weight]) => ({ symbol: s, name, sector, region: "North America" as const, weight })),
+    source_updated_at: "2026-11-26",
+  };
+}
+
+const DEMO_US_SECTORS = {
+  Technology: 0.31,
+  "Financial Services": 0.13,
+  Healthcare: 0.1,
+  "Consumer Cyclical": 0.1,
+  "Communication Services": 0.09,
+  Industrials: 0.08,
+  "Consumer Defensive": 0.06,
+  Energy: 0.04,
+  Utilities: 0.03,
+  "Real Estate": 0.03,
+  "Basic Materials": 0.03,
+};
+
+const DEMO_FUNDS: FundLite[] = [
+  demoFund("SPY", DEMO_US_SECTORS, { "North America": 0.99, Europe: 0.01 }, { large: 0.88, mid: 0.12, small: 0 }, [
+    ["NVDA", "NVIDIA Corp.", "Technology", 0.07],
+    ["AAPL", "Apple Inc.", "Technology", 0.065],
+    ["MSFT", "Microsoft Corp.", "Technology", 0.06],
+  ]),
+  demoFund(
+    "VTI",
+    { ...DEMO_US_SECTORS, Technology: 0.29, Industrials: 0.1 },
+    { "North America": 0.99, Europe: 0.01 },
+    { large: 0.74, mid: 0.18, small: 0.08 },
+    [
+      ["NVDA", "NVIDIA Corp.", "Technology", 0.06],
+      ["AAPL", "Apple Inc.", "Technology", 0.055],
+      ["MSFT", "Microsoft Corp.", "Technology", 0.05],
+      ["AMZN", "Amazon.com Inc.", "Consumer Cyclical", 0.035],
+    ],
+  ),
+  demoFund(
+    "VXUS",
+    {
+      "Financial Services": 0.22,
+      Industrials: 0.15,
+      Technology: 0.14,
+      "Consumer Cyclical": 0.1,
+      Healthcare: 0.08,
+      "Basic Materials": 0.07,
+      "Consumer Defensive": 0.07,
+      "Communication Services": 0.06,
+      Energy: 0.05,
+      Utilities: 0.03,
+      "Real Estate": 0.03,
+    },
+    { Europe: 0.4, Japan: 0.15, "Asia Pacific ex-Japan": 0.12, "Emerging markets": 0.25, "North America": 0.08 },
+    { large: 0.78, mid: 0.17, small: 0.05 },
+    [
+      ["TSM", "Taiwan Semiconductor", "Technology", 0.03],
+      ["ASML", "ASML Holding", "Technology", 0.012],
+    ],
+  ),
+  demoFund(
+    "SCHD",
+    {
+      "Consumer Defensive": 0.19,
+      Energy: 0.19,
+      Healthcare: 0.16,
+      Industrials: 0.12,
+      "Financial Services": 0.09,
+      Technology: 0.09,
+      "Communication Services": 0.05,
+      "Consumer Cyclical": 0.08,
+      "Basic Materials": 0.03,
+    },
+    { "North America": 1 },
+    { large: 0.82, mid: 0.18, small: 0 },
+    [
+      ["CVX", "Chevron Corp.", "Energy", 0.042],
+      ["PEP", "PepsiCo Inc.", "Consumer Defensive", 0.041],
+    ],
+  ),
+  demoFund("VNQ", { "Real Estate": 0.99 }, { "North America": 1 }, { large: 0.35, mid: 0.45, small: 0.2 }, [
+    ["PLD", "Prologis Inc.", "Real Estate", 0.07],
+  ]),
+  demoFund(
+    "QQQ",
+    {
+      Technology: 0.52,
+      "Communication Services": 0.16,
+      "Consumer Cyclical": 0.14,
+      Healthcare: 0.06,
+      "Consumer Defensive": 0.06,
+      Industrials: 0.04,
+      Utilities: 0.02,
+    },
+    { "North America": 0.97, Europe: 0.03 },
+    { large: 0.95, mid: 0.05, small: 0 },
+    [
+      ["NVDA", "NVIDIA Corp.", "Technology", 0.09],
+      ["MSFT", "Microsoft Corp.", "Technology", 0.08],
+      ["AAPL", "Apple Inc.", "Technology", 0.075],
+      ["AMZN", "Amazon.com Inc.", "Consumer Cyclical", 0.055],
+    ],
+  ),
+];
+
+const DEMO_PROFILES: ProfileLite[] = [
+  { symbol: "AAPL", name: "Apple Inc.", sector: "Technology", region: "North America", market_cap: 3.6e12 },
+  { symbol: "MSFT", name: "Microsoft Corp.", sector: "Technology", region: "North America", market_cap: 3.5e12 },
+  { symbol: "NVDA", name: "NVIDIA Corp.", sector: "Technology", region: "North America", market_cap: 4.2e12 },
+];
+
+export const demoLookThrough: LookThrough = buildLookThrough(
+  demoHoldingRows
+    .filter((r) => ["VTI", "VXUS", "AAPL", "MSFT", "SCHD", "VNQ", "NVDA", "QQQ"].includes(r.symbol))
+    .map((r) => ({ symbol: r.symbol, kind: r.kind === "stock" ? ("stock" as const) : ("etf" as const), value: r.marketValue ?? 0 })),
+  new Map(DEMO_FUNDS.filter((f) => f.symbol !== "SPY").map((f) => [f.symbol, f])),
+  new Map(DEMO_PROFILES.map((p) => [p.symbol, p])),
+  DEMO_FUNDS[0],
+);
 
 // ---------------------------------------------------------------------------
 // Dividends

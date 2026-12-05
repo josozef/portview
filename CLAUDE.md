@@ -41,6 +41,7 @@ npx tsc --noEmit
 - `src/lib/supabase/` — `client.ts` (Client Components), `server.ts` (Server Components / Server Functions / Route Handlers), `admin.ts` (service role; only after an explicit ownership check), `proxy.ts` (session refresh + allowlist, used by `src/proxy.ts`), `env.ts` (env vars + `isSupabaseConfigured`).
 - `src/lib/providers/` (SnapTrade), `src/lib/sync/` (sync engine), `src/lib/flows/` (flow classifier), `src/lib/performance/` (daily series + returns), `src/lib/market/` (benchmarks, risk-free), `src/lib/dashboard/`, `src/lib/allocation/`, `src/lib/holdings/` (rows, grouping by account/portfolio), `src/lib/dividends/` (yield, income, yearly totals).
 - Portfolios live in the `portfolios` table (name only); `accounts.portfolio_id` links an account to at most one (`src/lib/portfolios/`). `accounts.group_name` is the old free-text version: unused, to be dropped. Dividends: received ones come from SnapTrade `DIVIDEND` transactions (`dividends` table); per-share history comes from Tiingo nightly (`dividend_events`, max 40 symbols/run, weekly per symbol).
+- Asset classes: `instrument_classes` (shared, seeded) + `user_instrument_classes` (overrides) drive `src/lib/allocation/classify.ts`; exposure is market value (`exposureOf`). Fund look-through comes from EODHD nightly (`fund_exposures`, `security_profiles`; `src/lib/market/eodhd.ts`, max 100 symbols/run, weekly per symbol) and is combined in `src/lib/lookthrough/`.
 - `src/lib/data/` — shared Supabase queries.
 - `src/types/database.ts` — DB types; hand-written now, regenerate with `supabase gen types` once the project exists.
 - `supabase/migrations/` — SQL schema (source of truth). `supabase/seed.sql` — empty.
@@ -51,6 +52,6 @@ npx tsc --noEmit
 - Every new table gets RLS enabled plus policies scoped to `auth.uid()` (through `accounts.user_id`). References between a user's rows use composite `(id, user_id)` foreign keys. Views use `security_invoker = true`.
 - Schema changes go in a new timestamped file in `supabase/migrations/`; update `src/types/database.ts` to match.
 - Create a Supabase client per request on the server; never in module scope.
-- Only `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` may be exposed to the browser. `SUPABASE_SECRET_KEY`, `PORTSNIPER_ENCRYPTION_KEY`, `CRON_SECRET`, `TIINGO_API_KEY` and `FRED_API_KEY` stay server-only.
+- Only `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` may be exposed to the browser. `SUPABASE_SECRET_KEY`, `PORTSNIPER_ENCRYPTION_KEY`, `CRON_SECRET`, `TIINGO_API_KEY`, `FRED_API_KEY` and `EODHD_API_KEY` stay server-only.
 - The app must build and render without Supabase env vars (the proxy and `SetupNotice` check `isSupabaseConfigured`).
 - Use `text-gain` / `text-loss` for positive/negative values and `tabular-nums` for numeric columns.

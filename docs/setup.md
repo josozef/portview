@@ -50,6 +50,7 @@ Generate and add to Vercel (and `.env.local`):
 
 - `TIINGO_API_KEY`: free account at https://www.tiingo.com → API token.
 - `FRED_API_KEY`: free key at https://fred.stlouisfed.org/docs/api/api_key.html.
+- `EODHD_API_KEY` (optional): EODHD "Equity analyst (Fundamentals)" plan at https://eodhd.com/pricing. Fills fund look-through (sectors, regions, size, top exposures); skipped when unset.
 
 Then backfill once: `npx tsx --env-file=.env.local scripts/backfill-market-data.ts`. After that the nightly job keeps it current.
 

@@ -1,9 +1,11 @@
 import { connection } from "next/server";
 import "server-only";
 
-import { classKeyFor, manualAccountClass } from "@/lib/allocation/classify";
+import { classify, classKeyFor, manualAccountClass } from "@/lib/allocation/classify";
 import { buildExposure, type ExposureInput, type ExposureSummary } from "@/lib/allocation/exposure";
 import { loadClassLookup } from "@/lib/data/classes";
+import { loadLookThroughData } from "@/lib/data/lookthrough";
+import { buildLookThrough, type LookThrough, type LookThroughInput } from "@/lib/lookthrough/compute";
 import { countFlowsNeedingReview } from "@/lib/data/flows";
 import { includedTotal, loadAccounts, loadLatestSnapshots, loadPortfolios } from "@/lib/data/queries";
 import { addDays, etToday } from "@/lib/dates";
@@ -40,6 +42,7 @@ export type DashboardData = {
   returns: DashboardReturns;
   benchmarks: BenchmarkColumn[];
   exposure: ExposureSummary;
+  lookThrough: LookThrough;
   totalValue: number;
   connectionErrors: string[];
   flowsNeedingReview: number;
@@ -158,6 +161,18 @@ export async function loadDashboard(supabase: Supabase, portfolioId: string | nu
   }
   const lookup = await loadClassLookup(supabase, inputs.filter((i) => !i.classified).map(classKeyFor));
 
+  // Look inside equity funds and stocks (long positions; options excluded).
+  const equityInputs: LookThroughInput[] = inputs.flatMap((i) => {
+    if (!(i.kind === "stock" || i.kind === "etf" || i.kind === "mutual_fund") || i.classified || (i.market_value ?? 0) <= 0) return [];
+    const c = classify(i, lookup);
+    return c.assetClass === "equities" && c.direction === 1 ? [{ symbol: i.symbol, kind: i.kind, value: i.market_value ?? 0 }] : [];
+  });
+  const ltData = await loadLookThroughData(
+    supabase,
+    equityInputs.filter((i) => i.kind !== "stock").map((i) => i.symbol.trim().toUpperCase()),
+    equityInputs.filter((i) => i.kind === "stock").map((i) => i.symbol.trim().toUpperCase()),
+  );
+
   const includedSet = new Set(includedIds);
   return {
     portfolios,
@@ -166,6 +181,7 @@ export async function loadDashboard(supabase: Supabase, portfolioId: string | nu
     returns,
     benchmarks,
     exposure: buildExposure(inputs, cash, totalValue, lookup),
+    lookThrough: buildLookThrough(equityInputs, ltData.funds, ltData.profiles, ltData.benchmark),
     totalValue,
     connectionErrors: (connections.data ?? []).filter((c) => c.status === "error").map((c) => c.last_error ?? "Sync failed"),
     flowsNeedingReview,
