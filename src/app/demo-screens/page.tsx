@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { BrandWordmark } from "@/components/brand/brand-wordmark";
 import { FlowRow } from "@/components/cash-flows/flow-row";
 import { AllocationTreemap } from "@/components/dashboard/allocation-treemap";
+import { LookThroughGrid } from "@/components/dashboard/look-through-grid";
 import { LongShort } from "@/components/dashboard/long-short";
 import { ReturnsTable } from "@/components/dashboard/returns-table";
 import { ValueChart } from "@/components/dashboard/value-chart";
@@ -23,6 +24,7 @@ import {
   demoBenchmarks,
   demoChartPoints,
   demoExposure,
+  demoLookThrough,
   demoDividendRows,
   demoFlowsNeedingReview,
   demoGroupsByAccount,
@@ -131,6 +133,7 @@ function DashboardScreen() {
             <LongShort exposure={demoExposure} />
           </CardContent>
         </Card>
+        <LookThroughGrid lt={demoLookThrough} totalValue={demoTotals.totalValue} />
       </div>
     </Frame>
   );

@@ -1,0 +1,182 @@
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import type { LookThrough } from "@/lib/lookthrough/compute";
+import { rampStep } from "@/lib/charts/ramp";
+import { cn, formatCurrency } from "@/lib/utils";
+
+import { Treemap } from "./treemap";
+
+const pct = new Intl.NumberFormat("en-US", { style: "percent", minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const pts = (v: number) => `${v >= 0 ? "+" : "−"}${Math.abs(v * 100).toFixed(1)} pts`;
+const dateLabel = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+
+function CoverageNote({ lt }: { lt: LookThrough }) {
+  if (lt.coverage >= 0.995 && lt.refreshedAt === null) return null;
+  const parts = [];
+  if (lt.coverage < 0.995) parts.push(`Covers ${pct.format(lt.coverage)} of equity holdings; the rest shows as Unclassified.`);
+  if (lt.refreshedAt) parts.push(`Fund data refreshed ${dateLabel(lt.refreshedAt)}.`);
+  return <p className="text-muted-foreground text-xs">{parts.join(" ")}</p>;
+}
+
+function Empty() {
+  return <p className="text-muted-foreground text-sm">No stock or equity fund holdings yet, or their data hasn&apos;t loaded. It refreshes nightly.</p>;
+}
+
+/** Equity style: size only (EODHD has no value/growth data). */
+export function EquityStyleCard({ lt, totalValue }: { lt: LookThrough; totalValue: number }) {
+  const rows = [
+    { label: "Large", value: lt.size.large },
+    { label: "Mid", value: lt.size.mid },
+    { label: "Small", value: lt.size.small },
+  ];
+  const max = Math.max(...rows.map((r) => r.value), 0);
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Equity style</CardTitle>
+        <CardDescription>
+          Share of equity holdings{totalValue > 0 && lt.equityTotal > 0 ? ` (${pct.format(lt.equityTotal / totalValue)} of portfolio)` : ""}, by company size.
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-3">
+        {lt.equityTotal > 0 ? (
+          <>
+            <div className="grid grid-cols-[3.25rem_1fr] gap-1">
+              {rows.map((r) => {
+                const shade = rampStep(r.value, max);
+                return (
+                  <div key={r.label} className="contents">
+                    <span className="text-muted-foreground self-center text-xs">{r.label}</span>
+                    <div
+                      className="flex h-14 items-center justify-center rounded text-[13px] font-semibold tabular-nums"
+                      style={{ background: shade.bg, color: shade.fg }}
+                      title={`${r.label} cap: ${pct.format(r.value)} of equities`}
+                    >
+                      {pct.format(r.value)}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+            <p className="text-muted-foreground text-xs">
+              Large is $10B and up, mid $2–10B, small under $2B.{lt.size.unclassified > 0.005 && ` ${pct.format(lt.size.unclassified)} has no size data.`} Value and
+              growth data isn&apos;t available from our data source yet.
+            </p>
+          </>
+        ) : (
+          <Empty />
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+export function SectorExposureCard({ lt }: { lt: LookThrough }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Sector exposure</CardTitle>
+        <CardDescription>Share of equity holdings, looking inside funds{lt.benchmarkAvailable ? ", with over/underweight vs the S&P 500" : ""}.</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {lt.sectors.length ? (
+          <>
+            <Treemap
+              items={lt.sectors.map((s) => ({
+                key: s.key,
+                label: s.key,
+                value: s.value,
+                primary: pct.format(s.pct),
+                secondary: s.vsBenchmark === null ? undefined : `${pts(s.vsBenchmark)} vs S&P`,
+                title: `${s.key}: ${pct.format(s.pct)} · ${formatCurrency(s.value)}${s.vsBenchmark === null ? "" : ` · ${pts(s.vsBenchmark)} vs S&P 500`}`,
+              }))}
+            />
+            <ul className="grid grid-cols-[1fr_auto_auto] gap-x-6 gap-y-1 text-sm">
+              {lt.sectors.filter((s) => s.pct >= 0.0005).map((s) => (
+                <li key={s.key} className="contents">
+                  <span>{s.key}</span>
+                  <span className="text-right tabular-nums">{pct.format(s.pct)}</span>
+                  <span className={cn("text-right tabular-nums", s.vsBenchmark !== null && s.vsBenchmark > 0.0005 && "text-gain", s.vsBenchmark !== null && s.vsBenchmark < -0.0005 && "text-loss")}>
+                    {s.vsBenchmark === null ? "" : pts(s.vsBenchmark)}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <CoverageNote lt={lt} />
+          </>
+        ) : (
+          <Empty />
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+export function RegionExposureCard({ lt }: { lt: LookThrough }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Regional exposure</CardTitle>
+        <CardDescription>Share of equity holdings, by where companies are based.</CardDescription>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-4">
+        {lt.regions.length ? (
+          <>
+            <Treemap
+              height={220}
+              items={lt.regions.map((r) => ({
+                key: r.key,
+                label: r.key,
+                value: r.value,
+                primary: pct.format(r.pct),
+                title: `${r.key}: ${pct.format(r.pct)} · ${formatCurrency(r.value)}`,
+              }))}
+            />
+            <CoverageNote lt={lt} />
+          </>
+        ) : (
+          <Empty />
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+export function TopExposuresCard({ lt, totalValue }: { lt: LookThrough; totalValue: number }) {
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle>Top exposures</CardTitle>
+        <CardDescription>Your largest single companies, adding direct holdings to what your funds own. Share of total value.</CardDescription>
+      </CardHeader>
+      <CardContent>
+        {lt.top.length ? (
+          <table className="w-full text-sm">
+            <thead className="text-muted-foreground text-xs">
+              <tr>
+                <th className="pb-2 text-left font-normal">Company</th>
+                <th className="pb-2 text-right font-normal">Share</th>
+                <th className="pb-2 text-right font-normal">Value</th>
+                <th className="pb-2 pl-4 text-left font-normal">Through</th>
+              </tr>
+            </thead>
+            <tbody>
+              {lt.top.map((t) => (
+                <tr key={t.symbol} className="border-t">
+                  <td className="py-1.5">
+                    <span className="font-medium">{t.symbol}</span>
+                    {t.name && <span className="text-muted-foreground"> · {t.name}</span>}
+                  </td>
+                  <td className="py-1.5 text-right tabular-nums">{pct.format(totalValue > 0 ? t.value / totalValue : 0)}</td>
+                  <td className="py-1.5 text-right tabular-nums">{formatCurrency(t.value)}</td>
+                  <td className="text-muted-foreground py-1.5 pl-4">{t.via.map((v) => (v === "direct" ? "Direct" : v)).join(", ")}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        ) : (
+          <Empty />
+        )}
+      </CardContent>
+    </Card>
+  );
+}

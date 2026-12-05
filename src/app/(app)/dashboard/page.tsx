@@ -3,6 +3,7 @@ import { Suspense } from "react";
 
 import { AllocationTreemap } from "@/components/dashboard/allocation-treemap";
 import { LongShort } from "@/components/dashboard/long-short";
+import { LookThroughGrid } from "@/components/dashboard/look-through-grid";
 import { Banners } from "@/components/dashboard/banners";
 import { ReturnsTable } from "@/components/dashboard/returns-table";
 import { ValueChart } from "@/components/dashboard/value-chart";
@@ -128,6 +129,7 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Search> }) {
             <LongShort exposure={data.exposure} />
           </CardContent>
         </Card>
+        <LookThroughGrid lt={data.lookThrough} totalValue={data.totalValue} />
     </div>
   );
 }
