@@ -3,11 +3,7 @@ import { notFound } from "next/navigation";
 
 import { BrandWordmark } from "@/components/brand/brand-wordmark";
 import { FlowRow } from "@/components/cash-flows/flow-row";
-import { AllocationTreemap } from "@/components/dashboard/allocation-treemap";
-import { LookThroughGrid } from "@/components/dashboard/look-through-grid";
-import { LongShort } from "@/components/dashboard/long-short";
-import { ReturnsTable } from "@/components/dashboard/returns-table";
-import { ValueChart } from "@/components/dashboard/value-chart";
+import { DashboardBody } from "@/components/dashboard/dashboard-body";
 import { DividendSummary } from "@/components/holdings/dividend-summary";
 import { DividendsTable } from "@/components/holdings/dividends-table";
 import { HoldingsTable } from "@/components/holdings/holdings-table";
@@ -17,12 +13,10 @@ import { SegmentedLinks } from "@/components/segmented-links";
 import { UrlSelect } from "@/components/url-select";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { CHART_RANGES } from "@/lib/dashboard/compute";
 import {
   DEMO_TODAY,
   demoAccountNames,
-  demoBenchmarks,
-  demoChartPoints,
+  demoPerformance,
   demoExposure,
   demoLookThrough,
   demoDividendRows,
@@ -34,7 +28,7 @@ import {
   demoTotals,
   demoYearTotals,
 } from "@/lib/demo/data";
-import { cn, formatCurrency, formatPercent } from "@/lib/utils";
+import { cn, formatCurrency } from "@/lib/utils";
 
 /**
  * The real app components rendered with made-up data, one `[data-screen]` frame per screen.
@@ -76,64 +70,24 @@ function Frame({ screen, active, wide, children }: { screen: string; active: str
 }
 
 function DashboardScreen() {
-  const { latest, ytd } = demoReturns;
   return (
     <Frame screen="dashboard" active="Dashboard">
-      <PageHeader title="Dashboard" description="Overview of your accounts." />
-      <div className="flex flex-col gap-6">
-        <SegmentedLinks label="Portfolio" options={seg(["All", "Long term", "Active"], "All")} />
-        <div className="grid grid-cols-3 gap-4">
-          <Card>
-            <CardHeader>
-              <CardDescription>Total value</CardDescription>
-              <CardTitle className="text-2xl tabular-nums">{formatCurrency(demoTotals.totalValue)}</CardTitle>
-            </CardHeader>
-            <CardContent className="text-muted-foreground text-xs">As of {DEMO_TODAY}</CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardDescription>Change since previous day</CardDescription>
-              <CardTitle className="text-gain text-2xl tabular-nums">{formatCurrency(latest!.change)}</CardTitle>
-            </CardHeader>
-            <CardContent className="text-muted-foreground text-xs tabular-nums">{formatPercent(latest!.changePct!)}</CardContent>
-          </Card>
-          <Card>
-            <CardHeader>
-              <CardDescription>YTD return</CardDescription>
-              <CardTitle className="text-gain text-2xl tabular-nums">{formatPercent(ytd!.twr)}</CardTitle>
-            </CardHeader>
-            <CardContent className="text-muted-foreground text-xs tabular-nums">{formatCurrency(ytd!.dollarGain)} gain after flows</CardContent>
-          </Card>
+      <PageHeader title="Dashboard" description="Performance, risk and exposure across your accounts." />
+      <div className="flex flex-col gap-4">
+        <div className="flex items-center justify-between gap-3">
+          <SegmentedLinks label="Portfolio" options={seg(["All", "Long term", "Active"], "All")} />
+          <div className="flex items-center gap-3">
+            <SegmentedLinks label="Period" options={seg(["YTD", "1Y", "Since start"], "YTD")} />
+            <UrlSelect label="vs" value="SPY" options={[{ value: "SPY", label: "S&P 500 (SPY)", href: "#" }]} />
+          </div>
         </div>
-        <Card>
-          <CardHeader className="flex flex-row items-center justify-between gap-4">
-            <CardTitle>Portfolio value</CardTitle>
-            <SegmentedLinks label="Chart range" options={seg(CHART_RANGES.map((r) => r.label), CHART_RANGES.find((r) => r.id === "ytd")!.label)} />
-          </CardHeader>
-          <CardContent>
-            <ValueChart points={demoChartPoints()} />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Returns vs benchmarks</CardTitle>
-            <CardDescription>Time-weighted, net of deposits and withdrawals. Benchmarks use adjusted closes.</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <ReturnsTable returns={demoReturns} benchmarks={demoBenchmarks} />
-          </CardContent>
-        </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Asset allocation</CardTitle>
-            <CardDescription>What your holdings move with, as a share of total value. Select a tile to see its holdings.</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-4">
-            <AllocationTreemap exposure={demoExposure} />
-            <LongShort exposure={demoExposure} />
-          </CardContent>
-        </Card>
-        <LookThroughGrid lt={demoLookThrough} totalValue={demoTotals.totalValue} />
+        <DashboardBody
+          perf={demoPerformance}
+          latest={demoReturns.latest}
+          totalValue={demoTotals.totalValue}
+          exposure={demoExposure}
+          lookThrough={demoLookThrough}
+        />
       </div>
     </Frame>
   );
@@ -189,8 +143,8 @@ function CashFlowsScreen() {
           <CardHeader>
             <CardTitle>Needs review ({demoFlowsNeedingReview.length})</CardTitle>
             <CardDescription>
-              Broker labels are unreliable. Returns count these as shown until you fix them; shares moved in with no value hide returns
-              until you enter one.
+              Broker labels are unreliable. Returns count these as shown until you fix them; shares moved in with no value hide returns until you
+              enter one.
             </CardDescription>
           </CardHeader>
           <CardContent>

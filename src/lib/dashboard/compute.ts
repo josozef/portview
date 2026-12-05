@@ -1,13 +1,5 @@
-import { addDays } from "@/lib/dates";
 import { dailyReturn, linkReturns, type LinkedReturn } from "@/lib/performance/returns";
 import type { DailyPoint } from "@/lib/performance/series";
-
-export type ChartRange = "ytd" | "1y" | "all";
-export const CHART_RANGES: { id: ChartRange; label: string }[] = [
-  { id: "ytd", label: "YTD" },
-  { id: "1y", label: "1Y" },
-  { id: "all", label: "All" },
-];
 
 export type PeriodReturn = LinkedReturn & { start: string; end: string };
 
@@ -45,9 +37,4 @@ export function periodReturns(points: DailyPoint[], today: string): DashboardRet
       }
     : { date: last.date, value: last.value, change: 0, changePct: null };
   return { latest, ytd: period(sliceFrom(points, ytdStart(today))), sinceStart: period(points) };
-}
-
-export function chartPoints(points: DailyPoint[], range: ChartRange, today: string): DailyPoint[] {
-  if (range === "all") return points;
-  return sliceFrom(points, range === "ytd" ? ytdStart(today) : addDays(today, -365));
 }

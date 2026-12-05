@@ -10,12 +10,12 @@ import { countFlowsNeedingReview } from "@/lib/data/flows";
 import { includedTotal, loadAccounts, loadLatestSnapshots, loadPortfolios } from "@/lib/data/queries";
 import { addDays, etToday } from "@/lib/dates";
 import { portfolioTabs, type PortfolioLite } from "@/lib/portfolios/portfolios";
-import { BENCHMARK_SYMBOLS, BENCHMARKS, benchmarkReturn, type PricePoint } from "@/lib/market/benchmarks";
+import { BENCHMARK_SYMBOLS, type PricePoint } from "@/lib/market/benchmarks";
 import { buildDailySeries, type DailyPoint } from "@/lib/performance/series";
 import type { createClient } from "@/lib/supabase/server";
 import type { Tables } from "@/types/database";
 
-import { periodReturns, type DashboardReturns, type PeriodReturn } from "./compute";
+import { periodReturns, type DashboardReturns } from "./compute";
 
 type Supabase = Awaited<ReturnType<typeof createClient>>;
 
@@ -32,15 +32,16 @@ async function selectAll<T>(query: (from: number, to: number) => PromiseLike<{ d
   }
 }
 
-export type BenchmarkColumn = { id: string; label: string; ytd: number | null; sinceStart: number | null };
-
 export type DashboardData = {
   /** Portfolios that have accounts, for the dashboard tabs. */
   portfolios: PortfolioLite[];
   accountCount: number;
   points: DailyPoint[];
   returns: DashboardReturns;
-  benchmarks: BenchmarkColumn[];
+  /** Benchmark adjusted closes from a week before the series starts. */
+  prices: Record<string, PricePoint[]>;
+  /** 3-month T-bill rate (annual) over the same span. */
+  riskFree: { date: string; annualRate: number }[];
   exposure: ExposureSummary;
   lookThrough: LookThrough;
   totalValue: number;
@@ -103,26 +104,28 @@ export async function loadDashboard(supabase: Supabase, portfolioId: string | nu
   const returns = periodReturns(points, today);
 
   const prices: Record<string, PricePoint[]> = {};
-  const startDate = returns.sinceStart?.start;
+  let riskFree: { date: string; annualRate: number }[] = [];
+  const startDate = points[0]?.date;
   if (startDate) {
-    const rows = await selectAll<Tables<"benchmark_prices">>((from, to) =>
-      supabase
-        .from("benchmark_prices")
-        .select("*")
-        .in("symbol", BENCHMARK_SYMBOLS)
-        .gte("price_date", addDays(startDate, -7))
-        .order("price_date")
-        .order("symbol")
-        .range(from, to),
-    );
+    const from = addDays(startDate, -7);
+    const [rows, rates] = await Promise.all([
+      selectAll<Tables<"benchmark_prices">>((lo, hi) =>
+        supabase
+          .from("benchmark_prices")
+          .select("*")
+          .in("symbol", BENCHMARK_SYMBOLS)
+          .gte("price_date", from)
+          .order("price_date")
+          .order("symbol")
+          .range(lo, hi),
+      ),
+      selectAll<Tables<"risk_free_rates">>((lo, hi) =>
+        supabase.from("risk_free_rates").select("*").gte("rate_date", from).order("rate_date").range(lo, hi),
+      ),
+    ]);
     for (const r of rows) (prices[r.symbol] ??= []).push({ date: r.price_date, close: Number(r.adj_close) });
+    riskFree = rates.map((r) => ({ date: r.rate_date, annualRate: Number(r.annual_rate) }));
   }
-  const over = (p: PeriodReturn | null, id: string) => {
-    if (!p) return null;
-    const b = BENCHMARKS.find((x) => x.id === id)!;
-    return benchmarkReturn(b, prices, p.start, p.end);
-  };
-  const benchmarks = BENCHMARKS.map((b) => ({ id: b.id, label: b.label, ytd: over(returns.ytd, b.id), sinceStart: over(returns.sinceStart, b.id) }));
 
   // Exposure over the included accounts' latest values.
   const included = accounts.filter((a) => a.include_in_totals);
@@ -179,7 +182,8 @@ export async function loadDashboard(supabase: Supabase, portfolioId: string | nu
     accountCount: accounts.length,
     points,
     returns,
-    benchmarks,
+    prices,
+    riskFree,
     exposure: buildExposure(inputs, cash, totalValue, lookup),
     lookThrough: buildLookThrough(equityInputs, ltData.funds, ltData.profiles, ltData.benchmark),
     totalValue,
@@ -189,5 +193,3 @@ export async function loadDashboard(supabase: Supabase, portfolioId: string | nu
     today,
   };
 }
-
-

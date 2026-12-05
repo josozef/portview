@@ -7,7 +7,8 @@ import type { ChartPoint } from "@/components/dashboard/value-chart";
 import { makeLookup } from "@/lib/allocation/classify";
 import { buildExposure, type ExposureSummary } from "@/lib/allocation/exposure";
 import type { DashboardReturns } from "@/lib/dashboard/compute";
-import type { BenchmarkColumn } from "@/lib/dashboard/load";
+import { buildPerformance, type Performance } from "@/lib/dashboard/performance";
+import type { PricePoint } from "@/lib/market/benchmarks";
 import type { DividendRow, Frequency, YearTotals } from "@/lib/dividends/compute";
 import type { HoldingRow } from "@/lib/holdings/rows";
 import { buildLookThrough, type FundLite, type LookThrough, type ProfileLite } from "@/lib/lookthrough/compute";
@@ -58,12 +59,15 @@ export function demoChartPoints(): ChartPoint[] {
   });
 }
 
-export const demoBenchmarks: BenchmarkColumn[] = [
-  { id: "SPY", label: "S&P 500 (SPY)", ytd: 0.1531, sinceStart: 0.4012 },
-  { id: "QQQ", label: "Nasdaq-100 (QQQ)", ytd: 0.1802, sinceStart: 0.4544 },
-  { id: "AGG", label: "US bonds (AGG)", ytd: 0.0312, sinceStart: 0.0418 },
-  { id: "60/40", label: "60/40 (SPY/AGG)", ytd: 0.1041, sinceStart: 0.2569 },
-];
+/** A made-up adjusted-close walk over the same dates, ending `total` above where it started. */
+function demoPrices(seed: number, total: number, wobble: number): PricePoint[] {
+  const dates = weekdays(YTD_BASE, DEMO_TODAY);
+  const rand = mulberry32(seed);
+  const raw: number[] = [100];
+  for (let i = 1; i < dates.length; i++) raw.push(raw[i - 1] * (1 + 0.0005 + (rand() - 0.5) * wobble));
+  const bend = (1 + total) / (raw[raw.length - 1] / 100);
+  return dates.map((date, i) => ({ date, close: raw[i] * bend ** (i / (dates.length - 1)) }));
+}
 
 // ---------------------------------------------------------------------------
 // Accounts and positions
@@ -432,3 +436,15 @@ export const demoRecentFlows: Tables<"cash_flows">[] = [
   flow("f4", "acct-trading", "2026-10-21", -4_000, "withdrawal", "auto", "Transfer to bank"),
   flow("f5", "acct-brokerage", "2026-10-01", 2_500, "deposit", "auto", "Electronic funds transfer received"),
 ];
+
+// ---------------------------------------------------------------------------
+// Performance and risk (made-up prices and rates)
+
+export const demoPerformance: Performance = buildPerformance({
+  points: demoChartPoints().map((p) => ({ ...p, flow: 0, lateFlow: 0, skip: false, incomplete: false })),
+  prices: { SPY: demoPrices(11, 0.1531, 0.016), QQQ: demoPrices(23, 0.1802, 0.021), AGG: demoPrices(37, 0.0312, 0.005) },
+  rates: [{ date: YTD_BASE, annualRate: 0.038 }],
+  period: "ytd",
+  benchmarkId: "SPY",
+  today: DEMO_TODAY,
+});
