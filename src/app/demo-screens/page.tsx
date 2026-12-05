@@ -3,7 +3,8 @@ import { notFound } from "next/navigation";
 
 import { BrandWordmark } from "@/components/brand/brand-wordmark";
 import { FlowRow } from "@/components/cash-flows/flow-row";
-import { Allocation } from "@/components/dashboard/allocation";
+import { AllocationTreemap } from "@/components/dashboard/allocation-treemap";
+import { LongShort } from "@/components/dashboard/long-short";
 import { ReturnsTable } from "@/components/dashboard/returns-table";
 import { ValueChart } from "@/components/dashboard/value-chart";
 import { DividendSummary } from "@/components/holdings/dividend-summary";
@@ -19,9 +20,9 @@ import { CHART_RANGES } from "@/lib/dashboard/compute";
 import {
   DEMO_TODAY,
   demoAccountNames,
-  demoAllocation,
   demoBenchmarks,
   demoChartPoints,
+  demoExposure,
   demoDividendRows,
   demoFlowsNeedingReview,
   demoGroupsByAccount,
@@ -122,11 +123,19 @@ function DashboardScreen() {
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Allocation</CardTitle>
-            <CardDescription>Share of total value. Short options can be negative.</CardDescription>
+            <CardTitle>Asset allocation</CardTitle>
+            <CardDescription>What your holdings move with, as a share of total value. Select a tile to see its holdings.</CardDescription>
           </CardHeader>
           <CardContent>
-            <Allocation rows={demoAllocation} />
+            <AllocationTreemap exposure={demoExposure} />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Long / short exposure</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <LongShort exposure={demoExposure} />
           </CardContent>
         </Card>
       </div>

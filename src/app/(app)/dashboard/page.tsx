@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 
-import { Allocation } from "@/components/dashboard/allocation";
+import { AllocationTreemap } from "@/components/dashboard/allocation-treemap";
+import { LongShort } from "@/components/dashboard/long-short";
 import { Banners } from "@/components/dashboard/banners";
 import { ReturnsTable } from "@/components/dashboard/returns-table";
 import { ValueChart } from "@/components/dashboard/value-chart";
@@ -119,11 +120,19 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Search> }) {
         </Card>
         <Card>
           <CardHeader>
-            <CardTitle>Allocation</CardTitle>
-            <CardDescription>Share of total value. Short options can be negative.</CardDescription>
+            <CardTitle>Asset allocation</CardTitle>
+            <CardDescription>What your holdings move with, as a share of total value. Select a tile to see its holdings.</CardDescription>
           </CardHeader>
           <CardContent>
-            <Allocation rows={data.allocation} />
+            <AllocationTreemap exposure={data.exposure} />
+          </CardContent>
+        </Card>
+        <Card>
+          <CardHeader>
+            <CardTitle>Long / short exposure</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <LongShort exposure={data.exposure} />
           </CardContent>
         </Card>
     </div>

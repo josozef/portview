@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { classify, classKeyFor, makeLookup, type ClassRule } from "./classify";
+import { classify, classKeyFor, makeLookup, manualAccountClass, type ClassRule } from "./classify";
 
 const rule = (symbol: string, r: Partial<ClassRule> & Pick<ClassRule, "asset_class">) => ({
   symbol,
@@ -74,5 +74,21 @@ describe("classify", () => {
   it("leaves unknown other kinds unclassified", () => {
     expect(classify({ ...base, symbol: "WEIRD", kind: "other" }, lookup)).toMatchObject({ assetClass: "unclassified", auto: true });
     expect(classify({ ...base, symbol: "/ZZH7", kind: "future" }, lookup)).toMatchObject({ assetClass: "unclassified", auto: true });
+  });
+});
+
+describe("manualAccountClass", () => {
+  it("uses the account's own class first", () => {
+    expect(manualAccountClass({ asset_class: "commodities", sub_class: "energy", account_type: "futures" })).toMatchObject({
+      assetClass: "commodities",
+      subClass: "energy",
+      auto: false,
+    });
+  });
+  it("counts the futures account as cash", () => {
+    expect(manualAccountClass({ asset_class: null, sub_class: null, account_type: "futures" })).toMatchObject({ assetClass: "cash", auto: false });
+  });
+  it("leaves other manual accounts unclassified", () => {
+    expect(manualAccountClass({ asset_class: null, sub_class: null, account_type: "brokerage" })).toMatchObject({ assetClass: "unclassified", auto: true });
   });
 });

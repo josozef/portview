@@ -1,4 +1,4 @@
-import type { AssetClass, PositionKind, SubClass } from "@/types/database";
+import type { AssetClass, PositionKind, SubClass, Tables } from "@/types/database";
 
 import type { ClassKey } from "./taxonomy";
 
@@ -55,4 +55,14 @@ export function classify(
   const rule = lookup(classKeyFor(p));
   if (rule) return { assetClass: rule.asset_class, subClass: rule.sub_class, direction: rule.direction, tags: rule.tags, auto: false };
   return { assetClass: byKind(p.kind, p.description), subClass: null, direction: 1, tags: [], auto: true };
+}
+
+/**
+ * A manual account's class: its own setting, else Cash for the futures account (under
+ * market-value sizing its net liq is collateral), else Unclassified.
+ */
+export function manualAccountClass(a: Pick<Tables<"accounts">, "asset_class" | "sub_class" | "account_type">): Classified {
+  if (a.asset_class) return { assetClass: a.asset_class, subClass: a.sub_class, direction: 1, tags: [], auto: false };
+  if (a.account_type === "futures") return { assetClass: "cash", subClass: null, direction: 1, tags: [], auto: false };
+  return { assetClass: "unclassified", subClass: null, direction: 1, tags: [], auto: true };
 }

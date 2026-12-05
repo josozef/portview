@@ -4,7 +4,8 @@
  */
 import type { GroupHeader } from "@/components/holdings/holdings-table";
 import type { ChartPoint } from "@/components/dashboard/value-chart";
-import type { AllocationRow } from "@/lib/allocation/buckets";
+import { makeLookup } from "@/lib/allocation/classify";
+import { buildExposure, type ExposureSummary } from "@/lib/allocation/exposure";
 import type { DashboardReturns } from "@/lib/dashboard/compute";
 import type { BenchmarkColumn } from "@/lib/dashboard/load";
 import type { DividendRow, Frequency, YearTotals } from "@/lib/dividends/compute";
@@ -96,6 +97,8 @@ const SEEDS: Seed[] = [
   { account: "acct-roth", symbol: "VNQ", description: "Vanguard Real Estate ETF", kind: "etf", units: 115, price: 93.4, cost: 10_350 },
   { account: "acct-trading", symbol: "NVDA", description: "NVIDIA Corp.", kind: "stock", units: 160, price: 176.25, cost: 19_840 },
   { account: "acct-trading", symbol: "QQQ", description: "Invesco QQQ Trust", kind: "etf", units: 45, price: 598.7, cost: 23_310 },
+  { account: "acct-trading", symbol: "GLD", description: "SPDR Gold Shares", kind: "etf", units: 48, price: 382.1, cost: 14_900 },
+  { account: "acct-trading", symbol: "IBIT", description: "iShares Bitcoin Trust ETF", kind: "etf", units: 150, price: 52.4, cost: 6_300 },
   {
     account: "acct-trading",
     symbol: "SPY 270115C00700000",
@@ -185,19 +188,28 @@ export function demoGroupsByAccount<R extends HoldingRow>(rows: R[]): GroupHeade
   }));
 }
 
-export const demoAllocation: AllocationRow[] = (() => {
-  const sum = (pred: (r: HoldingRow) => boolean) => demoHoldingRows.filter(pred).reduce((s, r) => s + (r.marketValue ?? 0), 0);
-  const bonds = sum((r) => r.symbol === "BND");
-  const options = sum((r) => r.kind === "option");
+const DEMO_CLASSES = makeLookup(
+  [
+    { symbol: "BND", asset_class: "bonds", sub_class: null, direction: 1, tags: [] },
+    { symbol: "GLD", asset_class: "commodities", sub_class: "precious_metals", direction: 1, tags: [] },
+    { symbol: "IBIT", asset_class: "currencies", sub_class: "crypto", direction: 1, tags: [] },
+    ...["VTI", "VXUS", "SCHD", "VNQ", "QQQ", "SPY"].map((symbol) => ({ symbol, asset_class: "equities" as const, sub_class: null, direction: 1 as const, tags: [] })),
+  ],
+  [],
+);
+
+export const demoExposure: ExposureSummary = (() => {
   const cash = ACCOUNTS.reduce((s, a) => s + a.cash, 0);
-  const equities = sum((r) => r.kind !== "option" && r.symbol !== "BND");
-  const total = equities + bonds + options + cash;
-  return [
-    { bucket: "equities" as const, value: equities },
-    { bucket: "bonds" as const, value: bonds },
-    { bucket: "options" as const, value: options },
-    { bucket: "cash" as const, value: cash },
-  ].map((r) => ({ ...r, pct: r.value / total }));
+  const total = demoHoldingRows.reduce((s, r) => s + (r.marketValue ?? 0), 0) + cash;
+  const inputs = demoHoldingRows.map((r) => ({
+    symbol: r.symbol,
+    kind: r.kind,
+    description: r.description,
+    underlying_symbol: r.option?.underlying ?? null,
+    option_type: r.option?.type ?? null,
+    market_value: r.marketValue,
+  }));
+  return buildExposure(inputs, cash, total, DEMO_CLASSES);
 })();
 
 // ---------------------------------------------------------------------------
