@@ -101,6 +101,36 @@ type UserInstrumentClassRow = {
   created_at: string;
 };
 
+export type ShownRegion = "North America" | "Europe" | "Japan" | "Asia Pacific ex-Japan" | "Emerging markets" | "Other";
+export type FundHolding = { symbol: string; name: string | null; sector: string | null; region: ShownRegion | null; weight: number };
+export type SizeWeights = { large: number; mid: number; small: number };
+
+type FundExposureRow = {
+  symbol: string;
+  usable: boolean;
+  /** Sector name → fraction of the fund's equity. */
+  sector_weights: Record<string, number>;
+  region_weights: Partial<Record<ShownRegion, number>>;
+  size_weights: Partial<SizeWeights>;
+  holdings: FundHolding[];
+  holdings_count: number | null;
+  source_updated_at: string | null;
+  refreshed_at: string | null;
+  last_error: string | null;
+};
+
+type SecurityProfileRow = {
+  symbol: string;
+  name: string | null;
+  sector: string | null;
+  industry: string | null;
+  country: string | null;
+  region: ShownRegion | null;
+  market_cap: number | null;
+  refreshed_at: string | null;
+  last_error: string | null;
+};
+
 type PortfolioRow = {
   id: string;
   user_id: string;
@@ -193,6 +223,8 @@ export type Database = {
       sync_runs: Table<SyncRunRow, "connection_id" | "status">;
       instrument_classes: Table<InstrumentClassRow, "symbol" | "asset_class">;
       user_instrument_classes: Table<UserInstrumentClassRow, "symbol" | "asset_class">;
+      fund_exposures: Table<FundExposureRow, "symbol">;
+      security_profiles: Table<SecurityProfileRow, "symbol">;
     };
     Views: {
       provider_connections_public: {
