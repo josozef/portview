@@ -98,3 +98,42 @@ describe("buildPerformance", () => {
     expect(perf.riskFreeAvg).toBeCloseTo(0.045);
   });
 });
+
+describe("buildPerformance market coverage", () => {
+  it("starts the analysis where benchmark prices and rates begin", () => {
+    const pts = [point("2024-06-03", 100), point("2024-12-02", 105), point("2024-12-03", 106)];
+    const prices = {
+      SPY: [
+        { date: "2024-12-02", close: 100 },
+        { date: "2024-12-03", close: 101 },
+      ],
+    };
+    const perf = buildPerformance({
+      points: pts,
+      prices,
+      rates: [{ date: "2024-12-02", annualRate: 0.04 }],
+      period: "all",
+      benchmarkId: "SPY",
+      today: "2024-12-03",
+    });
+    expect(perf.start).toBe("2024-12-02");
+    expect(perf.chart[0].date).toBe("2024-12-02");
+  });
+
+  it("hides risk figures for a portfolio with monthly points", () => {
+    const pts = Array.from({ length: 30 }, (_, i) =>
+      point(`${2024 + Math.floor((i + 11) / 12)}-${String(((i + 11) % 12) + 1).padStart(2, "0")}-15`, 100 + (i % 2 ? 3 : -2) + i),
+    );
+    const prices = { SPY: pts.map((p, i) => ({ date: p.date, close: 100 + i })) };
+    const perf = buildPerformance({
+      points: pts,
+      prices,
+      rates: [{ date: "2024-01-01", annualRate: 0.04 }],
+      period: "all",
+      benchmarkId: "SPY",
+      today: "2027-06-30",
+    });
+    expect(perf.risk[0].stats?.volatility).toBeNull();
+    expect(perf.risk[0].stats?.sharpe).toBeNull();
+  });
+});

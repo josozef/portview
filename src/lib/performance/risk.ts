@@ -36,12 +36,19 @@ export function portfolioDailyReturns(points: DailyPoint[]): DatedReturn[] {
   return out;
 }
 
-function closeLookup(prices: PricePoint[]): (date: string) => number | null {
-  const sorted = [...prices].sort((a, b) => a.date.localeCompare(b.date));
-  return (date) => {
-    const i = sorted.findLastIndex((p) => p.date <= date);
-    return i < 0 ? null : sorted[i].close;
-  };
+/**
+ * For each of `dates` (sorted ascending), the value of the last item dated on or before it, or
+ * null before the first. One forward pass over both lists.
+ */
+function onOrBefore<T>(items: T[], dateOf: (t: T) => string, dates: string[]): (T | null)[] {
+  const sorted = [...items].sort((a, b) => dateOf(a).localeCompare(dateOf(b)));
+  const out: (T | null)[] = [];
+  let i = -1;
+  for (const d of dates) {
+    while (i + 1 < sorted.length && dateOf(sorted[i + 1]) <= d) i++;
+    out.push(i < 0 ? null : sorted[i]);
+  }
+  return out;
 }
 
 /**
@@ -51,14 +58,17 @@ function closeLookup(prices: PricePoint[]): (date: string) => number | null {
  */
 export function benchmarkDailyReturns(b: Benchmark, prices: Record<string, PricePoint[]>, dates: string[]): DatedReturn[] {
   const weights = b.blend ?? { [b.id]: 1 };
-  const lookups = Object.entries(weights).map(([symbol, w]) => ({ w, close: closeLookup(prices[symbol] ?? []) }));
+  const legs = Object.entries(weights).map(([symbol, w]) => ({
+    w,
+    closes: onOrBefore(prices[symbol] ?? [], (p) => p.date, dates).map((p) => p?.close ?? null),
+  }));
   const out: DatedReturn[] = [];
   for (let i = 1; i < dates.length; i++) {
     let r = 0;
     let ok = true;
-    for (const { w, close } of lookups) {
-      const c0 = close(dates[i - 1]);
-      const c1 = close(dates[i]);
+    for (const { w, closes } of legs) {
+      const c0 = closes[i - 1];
+      const c1 = closes[i];
       if (c0 === null || c1 === null || c0 <= 0) {
         ok = false;
         break;
@@ -70,14 +80,30 @@ export function benchmarkDailyReturns(b: Benchmark, prices: Record<string, Price
   return out;
 }
 
-/** The 3-month T-bill rate on or before each date, as a daily rate (0 before the first rate). */
-export function dailyRiskFree(rates: { date: string; annualRate: number }[], dates: string[]): Map<string, number> {
-  const sorted = [...rates].sort((a, b) => a.date.localeCompare(b.date));
-  const out = new Map<string, number>();
-  for (const d of dates) {
-    const i = sorted.findLastIndex((r) => r.date <= d);
-    out.set(d, i < 0 ? 0 : sorted[i].annualRate / TRADING_DAYS);
+/** Weekdays after `from` up to and including `to` (at least 1). */
+export function tradingDaysBetween(from: string, to: string): number {
+  let n = 0;
+  for (let d = new Date(`${from}T12:00:00Z`); ; ) {
+    d.setUTCDate(d.getUTCDate() + 1);
+    if (d.toISOString().slice(0, 10) > to) break;
+    if (d.getUTCDay() % 6 !== 0) n++;
   }
+  return Math.max(n, 1);
+}
+
+/**
+ * The risk-free return for the interval ending on each date: the 3-month T-bill rate on or before
+ * that date, per trading day, times the trading days since the previous date (0 for the first date
+ * and before the first rate).
+ */
+export function dailyRiskFree(rates: { date: string; annualRate: number }[], dates: string[]): Map<string, number> {
+  const sorted = [...dates].sort();
+  const rateOn = onOrBefore(rates, (r) => r.date, sorted);
+  const out = new Map<string, number>();
+  sorted.forEach((d, i) => {
+    const rate = rateOn[i];
+    out.set(d, i === 0 || !rate ? 0 : (rate.annualRate / TRADING_DAYS) * tradingDaysBetween(sorted[i - 1], d));
+  });
   return out;
 }
 
@@ -120,8 +146,15 @@ function betaAlpha(returns: DatedReturn[], spy: DatedReturn[], rf: Map<string, n
 /**
  * Risk figures from daily returns. Volatility, Sharpe and Sortino annualise arithmetically
  * (× 252, × √252) so short periods stay comparable; `days` is the calendar length of the period.
+ * `sparse` marks a series whose points are days apart (manual entries), which gets no risk figures.
  */
-export function riskStats(returns: DatedReturn[], rf: Map<string, number>, days: number, spy?: DatedReturn[]): RiskStats {
+export function riskStats(
+  returns: DatedReturn[],
+  rf: Map<string, number>,
+  days: number,
+  spy?: DatedReturn[],
+  opts: { sparse?: boolean } = {},
+): RiskStats {
   const rs = returns.map((x) => x.r);
   const totalReturn = rs.reduce((g, r) => g * (1 + r), 1) - 1;
   const annualised = days >= 365;
@@ -131,7 +164,9 @@ export function riskStats(returns: DatedReturn[], rf: Map<string, number>, days:
     annualised,
     maxDrawdown: maxDrawdown(rs),
   };
-  if (rs.length < MIN_RETURNS) return { ...base, volatility: null, downsideDeviation: null, sharpe: null, sortino: null, beta: null, alpha: null };
+  // Daily annualisation (× 252) is wrong for weekly or monthly points, so give no figures.
+  if (rs.length < MIN_RETURNS || opts.sparse)
+    return { ...base, volatility: null, downsideDeviation: null, sharpe: null, sortino: null, beta: null, alpha: null };
 
   const excess = returns.map((x) => x.r - (rf.get(x.date) ?? 0));
   const meanExcess = mean(excess) * TRADING_DAYS;

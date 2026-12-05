@@ -1,6 +1,6 @@
 import { BENCHMARKS, benchmarkReturn, type Benchmark, type PricePoint } from "@/lib/market/benchmarks";
 import { linkReturns } from "@/lib/performance/returns";
-import { benchmarkDailyReturns, dailyRiskFree, portfolioDailyReturns, riskStats, type RiskStats } from "@/lib/performance/risk";
+import { benchmarkDailyReturns, dailyRiskFree, tradingDaysBetween, portfolioDailyReturns, riskStats, type RiskStats } from "@/lib/performance/risk";
 import type { DailyPoint } from "@/lib/performance/series";
 
 import { sliceFrom, ytdStart } from "./compute";
@@ -88,7 +88,18 @@ export function buildPerformance(args: {
   today: string;
 }): Performance {
   const benchmark = parseBenchmark(args.benchmarkId);
-  const slice = sliceFrom(args.points, periodStart(args.period, args.today));
+  // Compare only where benchmark prices and T-bill rates exist; before that, benchmarks would be
+  // flat and the risk-free rate 0.
+  const firstOf = (dates: string[]) => (dates.length ? dates.reduce((a, b) => (a < b ? a : b)) : null);
+  const marketStart = [firstOf((args.prices.SPY ?? []).map((p) => p.date)), firstOf(args.rates.map((r) => r.date))].reduce<string>(
+    (a, b) => (b && b > a ? b : a),
+    "0000-01-01",
+  );
+  const wanted = periodStart(args.period, args.today);
+  const slice = sliceFrom(
+    args.points.filter((p) => p.date >= marketStart),
+    wanted > marketStart ? wanted : marketStart,
+  );
   const empty: Performance = {
     period: args.period,
     benchmark,
@@ -111,8 +122,13 @@ export function buildPerformance(args: {
   const days = daysBetween(start, end);
   const linked = linkReturns(slice);
   const rf = dailyRiskFree(args.rates, dates);
-  const spy = benchmarkDailyReturns(BENCHMARKS[0], args.prices, dates);
   const benchReturns = new Map(BENCHMARKS.map((b) => [b.id, benchmarkDailyReturns(b, args.prices, dates)]));
+  const spy = benchReturns.get(BENCHMARKS[0].id) ?? [];
+  const gaps = dates
+    .slice(1)
+    .map((d, i) => daysBetween(dates[i], d))
+    .sort((a, b) => a - b);
+  const sparse = gaps.length > 0 && gaps[Math.floor(gaps.length / 2)] > 4;
   const selected = new Map((benchReturns.get(benchmark.id) ?? []).map((x) => [x.date, x.r]));
   const line = benchLine(slice, selected);
   const returnDays = dates.slice(1);
@@ -128,12 +144,12 @@ export function buildPerformance(args: {
     benchmarks: BENCHMARKS.map((b) => ({ id: b.id, label: b.label, return: benchmarkReturn(b, args.prices, start, end) })),
     chart: slice.map((p, i) => ({ date: p.date, value: p.value, bench: line[i], estimated: p.estimated })),
     risk: [
-      { id: "portfolio", label: "Portfolio", stats: riskStats(portfolioDailyReturns(slice), rf, days, spy) },
+      { id: "portfolio", label: "Portfolio", stats: riskStats(portfolioDailyReturns(slice), rf, days, spy, { sparse }) },
       ...BENCHMARKS.map((b) => {
         const rs = benchReturns.get(b.id) ?? [];
-        return { id: b.id, label: b.label, stats: rs.length ? riskStats(rs, rf, days, spy) : null };
+        return { id: b.id, label: b.label, stats: rs.length ? riskStats(rs, rf, days, spy, { sparse }) : null };
       }),
     ],
-    riskFreeAvg: args.rates.length ? (returnDays.reduce((s, d) => s + (rf.get(d) ?? 0), 0) / returnDays.length) * 252 : null,
+    riskFreeAvg: args.rates.length ? (returnDays.reduce((sum, d) => sum + (rf.get(d) ?? 0), 0) * 252) / tradingDaysBetween(start, end) : null,
   };
 }

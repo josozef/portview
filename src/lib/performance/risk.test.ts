@@ -67,11 +67,12 @@ describe("benchmarkDailyReturns", () => {
 });
 
 describe("dailyRiskFree", () => {
-  it("carries the last rate forward as a daily rate", () => {
+  it("charges each interval the rate for the trading days it spans", () => {
     const m = dailyRiskFree([{ date: "2026-01-01", annualRate: 0.0504 }], ["2025-12-31", "2026-01-01", "2026-01-05"]);
     expect(m.get("2025-12-31")).toBe(0);
-    expect(m.get("2026-01-01")).toBeCloseTo(0.0002);
-    expect(m.get("2026-01-05")).toBeCloseTo(0.0002);
+    expect(m.get("2026-01-01")).toBeCloseTo(0.0002, 6);
+    // Thu → Mon spans Fri and Mon.
+    expect(m.get("2026-01-05")).toBeCloseTo(0.0004, 6);
   });
 });
 
@@ -145,5 +146,32 @@ describe("riskStats", () => {
     expect(s.sharpe).toBeNull();
     expect(s.sortino).toBeNull();
     expect(s.maxDrawdown).toBe(0);
+  });
+});
+
+describe("riskStats with sparse data", () => {
+  it("returns no risk figures for weekly or monthly points", () => {
+    const s = riskStats(dated(repeat([0.02, -0.01], 15)), noRf, 900, undefined, { sparse: true });
+    expect(s.volatility).toBeNull();
+    expect(s.sharpe).toBeNull();
+    expect(Number.isFinite(s.periodReturn)).toBe(true);
+  });
+});
+
+describe("benchmarkDailyReturns on long series", () => {
+  it("stays fast over ten years of dates", () => {
+    const dates: string[] = [];
+    for (let d = new Date("2016-01-01T12:00:00Z"); dates.length < 2600; d.setUTCDate(d.getUTCDate() + 1)) {
+      if (d.getUTCDay() % 6 !== 0) dates.push(d.toISOString().slice(0, 10));
+    }
+    const prices = { SPY: dates.map((date, i) => ({ date, close: 100 + i })), AGG: dates.map((date) => ({ date, close: 50 })) };
+    const t = performance.now();
+    const rs = benchmarkDailyReturns({ id: "60/40", label: "60/40", blend: { SPY: 0.6, AGG: 0.4 } }, prices, dates);
+    dailyRiskFree(
+      dates.map((date) => ({ date, annualRate: 0.04 })),
+      dates,
+    );
+    expect(rs).toHaveLength(2599);
+    expect(performance.now() - t).toBeLessThan(40);
   });
 });
