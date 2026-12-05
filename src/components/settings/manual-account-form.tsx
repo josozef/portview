@@ -11,13 +11,7 @@ import type { PortfolioLite } from "@/lib/portfolios/portfolios";
 
 const selectClass = "border-input bg-transparent h-9 rounded-md border px-3 text-sm shadow-xs";
 
-export function ManualAccountForm({
-  brokerageAccounts,
-  portfolios,
-}: {
-  brokerageAccounts: { id: string; display_name: string }[];
-  portfolios: PortfolioLite[];
-}) {
+export function ManualAccountForm({ portfolios }: { portfolios: PortfolioLite[] }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(createManualAccountForm, null);
   const [type, setType] = useState("futures");
 
@@ -52,23 +46,6 @@ export function ManualAccountForm({
           ))}
         </select>
       </div>
-      {type === "futures" && brokerageAccounts.length > 0 && (
-        <div className="flex flex-col gap-2">
-          <Label htmlFor="manual-linked">Mirror sweeps from</Label>
-          <select id="manual-linked" name="linked_account_id" defaultValue="" className={selectClass}>
-            <option value="">None</option>
-            {brokerageAccounts.map((a) => (
-              <option key={a.id} value={a.id}>
-                {a.display_name}
-              </option>
-            ))}
-          </select>
-          <p className="text-muted-foreground text-xs">
-            Money swept between this brokerage account and the futures account then moves between your accounts instead of counting as a
-            deposit or withdrawal.
-          </p>
-        </div>
-      )}
       {state?.error && <p className="text-loss text-sm">{state.error}</p>}
       {state?.ok && <p className="text-sm">Account added. Enter its value below.</p>}
       <Button type="submit" disabled={pending} className="self-start">

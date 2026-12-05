@@ -38,21 +38,6 @@ export function toDividendInput(t: ProviderTransaction, accountId: string, userI
   };
 }
 
-/** Mirror futures sweeps of `accountId` onto its linked manual futures account, if one exists. */
-export async function mirrorFuturesSweeps(store: SyncStore, accountId: string, sweeps?: FlowInput[]): Promise<void> {
-  const manualId = await store.findLinkedManualAccount(accountId);
-  if (!manualId) return;
-  const source = sweeps ?? (await store.listFuturesSweepFlows(accountId));
-  await store.insertFlowsIfAbsent(
-    source.map((f) => ({
-      ...f,
-      accountId: manualId,
-      amount: f.amount === null ? null : -f.amount,
-      externalTxnId: `mirror:${f.externalTxnId}`,
-    })),
-  );
-}
-
 export async function syncConnection(args: {
   store: SyncStore;
   provider: PortfolioProvider;
@@ -143,7 +128,6 @@ export async function syncConnection(args: {
       await store.replacePositions(accountId, positionRows);
       const priceBySymbol = new Map(positionRows.map((p) => [p.symbol, p.price]));
       const flows: FlowInput[] = [];
-      const sweeps: FlowInput[] = [];
       for (const t of transactions) {
         if (t.date < flowsSince) continue;
         const c = classifyTransaction(t, (symbol) => priceBySymbol.get(symbol) ?? null);
@@ -153,7 +137,6 @@ export async function syncConnection(args: {
           externalTxnId: t.externalId, description: t.description, raw: t.raw,
         };
         flows.push(row);
-        if (c.isFuturesSweep) sweeps.push(row);
       }
       await store.insertFlowsIfAbsent(flows);
       const dividends = transactions
@@ -161,7 +144,6 @@ export async function syncConnection(args: {
         .filter((d): d is DividendInput => d !== null);
       if (dividends.length) await store.insertDividendsIfAbsent(dividends);
       if (!dividendsLoaded) await store.markDividendsLoaded(accountId, startedAt);
-      if (sweeps.length) await mirrorFuturesSweeps(store, accountId, sweeps);
       accountsSynced++;
     }
 

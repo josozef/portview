@@ -27,7 +27,6 @@ describe("classifyTransaction", () => {
       kind: "deposit",
       amount: 5000,
       status: "auto",
-      isFuturesSweep: false,
     });
   });
 
@@ -45,14 +44,13 @@ describe("classifyTransaction", () => {
       kind: "withdrawal",
       amount: -2000,
       status: "auto",
-      isFuturesSweep: false,
     });
     expect(classifyTransaction(txn({ type: "WITHDRAWAL", amount: 2000, description: "ACH" }), noPrice)?.amount).toBe(-2000);
   });
 
   it("values a securities journal in with the price lookup", () => {
     const t = txn({ type: "JRNLSEC", amount: 0, units: 10, price: null, symbol: "SPCX", instrumentKind: "stock" });
-    expect(classifyTransaction(t, () => 150)).toEqual({ kind: "securities_in", amount: 1500, status: "auto", isFuturesSweep: false });
+    expect(classifyTransaction(t, () => 150)).toEqual({ kind: "securities_in", amount: 1500, status: "auto" });
   });
 
   it("values a securities journal out as negative using the transaction price", () => {
@@ -62,14 +60,12 @@ describe("classifyTransaction", () => {
 
   it("leaves an unpriceable securities journal for review with a null amount", () => {
     const t = txn({ type: "JRNLSEC", amount: 0, units: 10, price: 0, symbol: "SPCX", instrumentKind: "stock" });
-    expect(classifyTransaction(t, noPrice)).toEqual({ kind: "securities_in", amount: null, status: "needs_review", isFuturesSweep: false });
+    expect(classifyTransaction(t, noPrice)).toEqual({ kind: "securities_in", amount: null, status: "needs_review" });
   });
 
-  it("treats futures sweeps as internal", () => {
-    const t = txn({ type: "SWEEP_IN", amount: 3000, description: "Sweep from Futures", instrumentKind: "cash" });
-    expect(classifyTransaction(t, noPrice)).toEqual({ kind: "internal", amount: 3000, status: "auto", isFuturesSweep: true });
-    const out = txn({ type: "SWEEP_OUT", amount: 500, description: "Sweep to Futures", instrumentKind: "cash" });
-    expect(classifyTransaction(out, noPrice)).toMatchObject({ kind: "internal", amount: -500, isFuturesSweep: true });
+  it("ignores futures sweeps: they move cash inside the account, not in or out", () => {
+    expect(classifyTransaction(txn({ type: "SWEEP_IN", amount: 3000, description: "Sweep from Futures", instrumentKind: "cash" }), noPrice)).toBeNull();
+    expect(classifyTransaction(txn({ type: "SWEEP_OUT", amount: 500, description: "Sweep to Futures", instrumentKind: "cash" }), noPrice)).toBeNull();
   });
 
   it("ignores other sweeps", () => {
@@ -88,7 +84,6 @@ describe("classifyTransaction", () => {
       kind: "withdrawal",
       amount: -75,
       status: "needs_review",
-      isFuturesSweep: false,
     });
   });
 

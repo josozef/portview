@@ -59,8 +59,6 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Search>
   const classRows = await loadSymbolClassRows(supabase, (accounts ?? []).filter((a) => a.source !== "manual").map((a) => a.id));
   await requestTime(); // request time, not prerender: the date below must be today's
   const defaultDate = marketDate(new Date());
-  const brokerageAccounts = (accounts ?? []).filter((a) => a.source === "snaptrade").map((a) => ({ id: a.id, display_name: a.display_name }));
-  const nameOf = new Map((accounts ?? []).map((a) => [a.id, a.display_name]));
 
   return (
     <>
@@ -151,7 +149,6 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Search>
                   <h3 className="font-medium">{a.display_name}</h3>
                   <p className="text-muted-foreground text-sm tabular-nums">
                     {latest ? `${formatCurrency(Number(latest.total_value))} as of ${latest.as_of_date}` : "No value yet"}
-                    {a.linked_account_id && ` · mirrors sweeps from ${nameOf.get(a.linked_account_id) ?? "a linked account"}`}
                   </p>
                 </div>
                 <UpdateValueForm accountId={a.id} defaultDate={defaultDate} />
@@ -171,7 +168,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Search>
               </section>
             );
           })}
-          <ManualAccountForm brokerageAccounts={brokerageAccounts} portfolios={portfolioOptions} />
+          <ManualAccountForm portfolios={portfolioOptions} />
         </CardContent>
       </Card>
 

@@ -14,7 +14,6 @@ import {
 } from "@/lib/manual/inputs";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createSupabaseSyncStore } from "@/lib/sync/store";
-import { mirrorFuturesSweeps } from "@/lib/sync/sync";
 import { requireUserId } from "@/lib/sync/run-for-user";
 import type { PositionKind } from "@/types/database";
 
@@ -42,37 +41,14 @@ const done = (): ActionState => {
 export async function createManualAccount(input: ManualAccountInput): Promise<ActionState> {
   const userId = await requireUserId();
   const db = createAdminClient();
-
-  if (input.linked_account_id) {
-    const { data: linked, error } = await db
-      .from("accounts")
-      .select("id, source")
-      .eq("id", input.linked_account_id)
-      .eq("user_id", userId)
-      .maybeSingle();
-    if (error) return { error: error.message };
-    if (!linked || linked.source === "manual") return { error: "Choose one of your linked brokerage accounts to mirror." };
-    const { count } = await db
-      .from("accounts")
-      .select("id", { count: "exact", head: true })
-      .eq("linked_account_id", input.linked_account_id)
-      .eq("source", "manual")
-      .is("archived_at", null);
-    if (count) return { error: "Another manual account already mirrors sweeps from that account." };
-  }
-
   const { error } = await db.from("accounts").insert({
     user_id: userId,
     display_name: input.display_name,
     account_type: input.account_type,
     source: "manual",
     portfolio_id: input.portfolio_id ?? null,
-    linked_account_id: input.linked_account_id ?? null,
   });
   if (error) return { error: error.message };
-
-  // Sweeps the brokerage already reported get their mirror image now, not at the next sync.
-  if (input.linked_account_id) await mirrorFuturesSweeps(createSupabaseSyncStore(db), input.linked_account_id);
   return done();
 }
 

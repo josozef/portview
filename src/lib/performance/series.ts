@@ -47,7 +47,10 @@ export function buildDailySeries(input: SeriesInput): DailyPoint[] {
     list.push(s);
     snapsByAccount.set(s.accountId, list);
   }
-  for (const list of snapsByAccount.values()) list.sort((a, b) => a.date.localeCompare(b.date));
+  for (const [id, list] of snapsByAccount) {
+    list.sort((a, b) => a.date.localeCompare(b.date));
+    snapsByAccount.set(id, withoutReplacedEstimates(list));
+  }
 
   // Trading days.
   const hasSynced = included.some((a) => !manualIds.has(a.id) && snapsByAccount.has(a.id));
@@ -99,7 +102,9 @@ export function buildDailySeries(input: SeriesInput): DailyPoint[] {
       }
       value += accountValue;
       if (latest.isEstimated) estimated = true;
-      if (latest.date === date && latest.isRebaseline) skip = true;
+      // Estimated history to live data: the jump between them is not a return. After an
+      // entered value it is (the estimates were dropped), so only skip after an estimate.
+      if (latest.date === date && latest.isRebaseline && list[list.indexOf(latest) - 1]?.isEstimated) skip = true;
       // An account first tracked after the base counts as money arriving at end of day.
       const first = firstSnapDate.get(account.id)!;
       if (prevDate !== null && first > prevDate && first <= date) lateFlow += accountValue;
@@ -124,4 +129,17 @@ export function buildDailySeries(input: SeriesInput): DailyPoint[] {
     prevDate = date;
   }
   return points;
+}
+
+/**
+ * Estimated history (the broker's reconstruction before the first real value) is only a
+ * fallback: once the user has entered a real value dated inside it, every estimate for
+ * that account is dropped, since one wrong estimate mixed with real values makes up a return.
+ */
+function withoutReplacedEstimates(list: Snap[]): Snap[] {
+  const estimates = list.filter((s) => s.isEstimated);
+  if (!estimates.length) return list;
+  const lastEstimate = estimates[estimates.length - 1].date;
+  const entered = list.some((s) => !s.isEstimated && s.date < lastEstimate);
+  return entered ? list.filter((s) => !s.isEstimated) : list;
 }

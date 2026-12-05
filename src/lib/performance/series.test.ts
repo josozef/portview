@@ -55,6 +55,40 @@ describe("buildDailySeries", () => {
     expect(linkReturns(points).twr).toBe(0);
   });
 
+  it("an entered value replaces the estimated history and its return counts", () => {
+    // The broker's estimated history is wrong; the user typed the real year-end value.
+    const points = buildDailySeries({
+      accounts: [brokerage],
+      snapshots: [
+        snap("b", "2025-12-31", 174_624.59),
+        snap("b", "2026-01-02", 395_000, { isEstimated: true }),
+        snap("b", "2026-11-26", 283_000, { isEstimated: true }),
+        snap("b", "2026-11-27", 293_790.55, { isRebaseline: true }),
+        snap("b", "2026-11-30", 319_618.49),
+      ],
+      flows: [],
+      start: "2025-12-31",
+      end: "2026-11-30",
+    });
+    expect(points.map((p) => [p.date, p.value, p.skip, p.estimated])).toEqual([
+      ["2025-12-31", 174_624.59, false, false],
+      ["2026-11-27", 293_790.55, false, false],
+      ["2026-11-30", 319_618.49, false, false],
+    ]);
+    expect(linkReturns(points).twr).toBeCloseTo(319_618.49 / 174_624.59 - 1, 12);
+  });
+
+  it("estimated history stays when no earlier value was entered", () => {
+    const points = buildDailySeries({
+      accounts: [brokerage],
+      snapshots: [snap("b", "d1", 100, { isEstimated: true }), snap("b", "d2", 101, { isEstimated: true }), snap("b", "d3", 120, { isRebaseline: true })],
+      flows: [],
+      start: "d1",
+      end: "d3",
+    });
+    expect(points.map((p) => [p.value, p.skip])).toEqual([[100, false], [101, false], [120, true]]);
+  });
+
   it("paired internal flows cancel", () => {
     const points = buildDailySeries({
       accounts: [brokerage, futures],

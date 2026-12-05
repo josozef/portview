@@ -56,10 +56,10 @@ export function AccountsList({
           </form>
           {a.source === "snaptrade" && (
             <details className="mt-2 text-sm">
-              <summary className="text-muted-foreground cursor-pointer text-xs">Enter a starting value</summary>
+              <summary className="text-muted-foreground cursor-pointer text-xs">Enter past values</summary>
               <p className="text-muted-foreground my-2 text-xs">
-                Only needed if balance history isn&apos;t available: enter the account&apos;s value on a date before its first sync (for
-                YTD, December 31).
+                Enter the account&apos;s real value on a date before its first sync (for YTD, December 31; month-ends give the chart its
+                shape). Once you enter one, the broker&apos;s estimated history for this account is no longer used.
               </p>
               <UpdateValueForm accountId={a.id} defaultDate={startValueDate} />
             </details>

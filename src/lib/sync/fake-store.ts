@@ -3,7 +3,7 @@ import type { AccountUpsert, DividendInput, FlowInput, PositionInput, SnapshotIn
 import type { ConnectionStatus } from "@/types/database";
 
 export class FakeStore implements SyncStore {
-  accounts = new Map<string, AccountUpsert & { id: string; linkedAccountId?: string; source: "snaptrade" | "manual" }>();
+  accounts = new Map<string, AccountUpsert & { id: string; source: "snaptrade" | "manual" }>();
   snapshots = new Map<string, SnapshotInput>();
   positions = new Map<string, PositionInput[]>();
   flows = new Map<string, FlowInput>();
@@ -14,13 +14,6 @@ export class FakeStore implements SyncStore {
 
   private key(...parts: string[]) {
     return parts.join("|");
-  }
-
-  addManualAccount(id: string, linkedAccountId: string) {
-    this.accounts.set(id, {
-      id, linkedAccountId, source: "manual", userId: "u1", connectionId: "", externalId: id,
-      institution: null, displayName: "Futures", accountType: "futures",
-    });
   }
 
   async upsertAccount(input: AccountUpsert) {
@@ -73,14 +66,6 @@ export class FakeStore implements SyncStore {
   }
   async recordRun(run: SyncRunInput) {
     this.runs.push(run);
-  }
-  async findLinkedManualAccount(accountId: string) {
-    return [...this.accounts.values()].find((a) => a.source === "manual" && a.linkedAccountId === accountId)?.id ?? null;
-  }
-  async listFuturesSweepFlows(accountId: string) {
-    return [...this.flows.values()].filter(
-      (f) => f.accountId === accountId && f.kind === "internal" && !f.externalTxnId.startsWith("mirror:"),
-    );
   }
   snapshotsFor(accountId: string) {
     return [...this.snapshots.values()].filter((s) => s.accountId === accountId).sort((a, b) => a.asOfDate.localeCompare(b.asOfDate));
