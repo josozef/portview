@@ -1,7 +1,7 @@
 import Link from "next/link";
 
 import { Instrument, type GroupHeader } from "@/components/holdings/holdings-table";
-import { groupHeaderRow, stickyHeader, stickyHeaderContainer } from "@/components/holdings/sticky-header";
+import { groupHeaderRow, stickyHeader, stickyHeaderContainer, stickyTable } from "@/components/holdings/sticky-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { DividendRow, DividendSort } from "@/lib/dividends/compute";
 import { sumOrNull } from "@/lib/holdings/groups";
@@ -38,7 +38,7 @@ export function DividendsTable({
 }) {
   const columns = showAccount ? 10 : 9;
   return (
-    <Table containerClassName={stickyHeaderContainer}>
+    <Table className={stickyTable} containerClassName={stickyHeaderContainer}>
       <TableHeader className={stickyHeader}>
         <TableRow>
           <TableHead>Holding</TableHead>

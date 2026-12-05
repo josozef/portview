@@ -1,5 +1,5 @@
 
-import { groupHeaderRow, stickyHeader, stickyHeaderContainer } from "@/components/holdings/sticky-header";
+import { groupHeaderRow, stickyHeader, stickyHeaderContainer, stickyTable } from "@/components/holdings/sticky-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { sumOrNull } from "@/lib/holdings/groups";
 import type { HoldingRow } from "@/lib/holdings/rows";
@@ -85,7 +85,7 @@ export function HoldingsTable({
 }) {
   const columns = showAccount ? 8 : 7;
   return (
-    <Table containerClassName={stickyHeaderContainer}>
+    <Table className={stickyTable} containerClassName={stickyHeaderContainer}>
       <TableHeader className={stickyHeader}>
         <TableRow>
           <TableHead>Holding</TableHead>
