@@ -1,71 +1,67 @@
 ---
 name: Macro Lenses
-version: 2026-12-06
+version: 2026-12-06b
 refresh: yearly
 scope: shared reference for every user's portfolio assessment (no user data)
 ---
 
 # Macro Lenses
 
-Neutral vocabulary for naming the worldview a portfolio expresses. These are lenses, not
-forecasts: use one only when the holdings point to it, name it plainly, and never say whether
-it is right. Different portfolios can express opposite lenses.
+A neutral map for placing a portfolio's bets, built on the growth and inflation quadrants that
+macro funds use (Bridgewater's All Weather framing is the best-known example). It says which
+environments a portfolio is built to do well in. It is not a forecast and it favours no view:
+use it to place the holdings, never to judge whether the bet is right.
 
-## 1. Rates and inflation regimes
+## 1. The four quadrants
 
-- **Disinflation / falling rates:** long-duration bonds, growth stocks, utilities and real
-  estate tend to benefit. Portfolios built for the four decades of falling rates that ended in
-  the early 2020s lean this way.
-- **Higher for longer / structural inflation:** short duration, inverse bond funds, commodities,
-  energy, materials, value stocks and real assets tend to benefit. Common reasons cited: large
-  government deficits, deglobalization and reshoring, energy transition spending, tight labor
-  supply, and central banks tolerating inflation to ease debt burdens.
-- **Term premium:** the extra yield investors demand to hold long bonds. A bet on long yields
-  rising faster than short yields (curve steepening) is a bet on a rising term premium.
+Every asset does best when growth and inflation surprise in a particular direction relative to
+what markets already expect.
 
-## 2. Debt cycles
+| Quadrant | Tends to do well | Tends to do poorly |
+|---|---|---|
+| Rising growth | Stocks (especially cyclicals, small caps), corporate and high-yield credit, industrial metals, emerging markets | Long government bonds, defensives |
+| Falling growth | Long government bonds, defensive stocks (staples, utilities, health care), quality, cash | Cyclicals, credit, industrial metals |
+| Rising inflation | Commodities (energy, metals, agriculture), inflation-linked bonds, gold, value and real-asset stocks, short duration, inverse bond funds | Long nominal bonds, long-duration growth stocks |
+| Falling inflation | Long nominal bonds, long-duration growth stocks | Commodities, inflation-linked bonds, real assets |
 
-- **Short-term (business) cycle:** expansion, overheating, tightening, recession, easing.
-  Cyclicals, small caps and credit lead in recoveries; defensives and quality lead late.
-- **Long-term debt cycle** (Ray Dalio's framing): debt grows faster than income for decades
-  until rates cannot fall further. The late stage features very high public debt, low or
-  negative real rates, money printing and currency debasement, and a shift toward hard assets
-  (gold, commodities, bitcoin) and away from long government bonds.
-- **Generational / "Fourth Turning" framing:** a view that societies move through roughly
-  generational crises and rebuilds. Holdings themed on it favour hard assets, defense,
-  reshoring, energy and critical minerals.
+The combinations are often named:
 
-## 3. Post-zero-rate refinancing stress
+- **Goldilocks** (rising growth, falling inflation): stocks, especially growth, and bonds both do well.
+- **Reflation / overheating** (rising growth, rising inflation): commodities, value, cyclicals, emerging markets.
+- **Stagflation** (falling growth, rising inflation): commodities, gold, short duration, cash; stocks and long bonds both struggle.
+- **Deflationary bust / disinflationary slowdown** (falling growth, falling inflation): long government bonds, cash, defensives.
 
-- Debt issued in the near-zero-rate era (about 2009 to 2021) must be refinanced at much higher
-  rates as it matures. Commonly cited weak spots: commercial real estate (offices especially),
-  regional and community banks with concentrated real-estate loans or unrealized bond losses,
-  leveraged companies and private credit, and "zombie" firms that only survived on cheap money.
-- Bearish positions on regional banks, real estate or highly indebted sectors usually express
-  this refinancing-wall view.
+## 2. How to place a portfolio
 
-## 4. Valuation regimes and flights to safety
+- Place each holding by `gainsIf` and asset class, then weight by size. Bearish positions count
+  for the opposite quadrant (a bought put on cyclicals leans toward falling growth; a long
+  inverse bond fund leans toward rising inflation or rising yields).
+- Say which quadrant or quadrants the portfolio leans toward, and how strongly (a tilt vs a
+  concentrated bet).
+- Note which quadrant would hurt it most. A balanced portfolio holds something that does well
+  in each; a conventional 60/40 is built mostly for growth and falling inflation.
+- A portfolio can hedge one quadrant while betting on another; say so rather than forcing one label.
 
-- In stress, money crowds into whatever is seen as safe, which can push those assets to rich
-  valuations. In recent years that has included both mega-cap tech ("quality growth") and
-  defensive staples and low-volatility stocks.
-- Betting against expensive "safe" groups (staples, retail, an expensive index) while holding
-  real-economy or hard-asset exposure expresses a view that those valuations will normalize,
-  not a general bearish view on the economy.
-- Value vs growth, large vs small, US vs rest of world: tilts away from the market's weights
-  express a view that today's leaders are overpriced relative to the rest.
+## 3. Secondary dials
 
-## 5. Currency and money
+Use these only when the holdings clearly express them.
 
-- Gold, silver and bitcoin together typically express distrust of fiat money, expectations of
-  currency debasement or negative real rates, or a hedge against financial repression.
-- Emerging-market and non-US holdings can express a weaker-dollar view, a multipolar-world view
-  or a bet on a specific country's growth (for example India or China).
+- **Rates and the yield curve:** short duration or inverse bond funds bet on higher yields; long
+  duration bets on lower yields. Betting on long yields rising faster than short ones is a bet
+  on a steeper curve (a higher term premium).
+- **Credit cycle:** high-yield credit, banks and leveraged companies do well when credit is easy
+  and poorly when lending tightens or debt must be refinanced at higher rates. Bearish positions
+  on lenders or indebted sectors express a credit-stress view.
+- **Liquidity and risk appetite:** in stress, money moves toward what is seen as safe, which can
+  leave those assets richly valued. Bets against expensive groups while holding cheaper ones
+  express a view that valuations will converge, not a general view on the economy.
+- **Currency:** gold, silver and bitcoin are often held as hedges against currency debasement or
+  negative real rates. Non-US holdings can express a weaker-dollar view.
+- **Valuation and style:** value vs growth, small vs large and US vs rest of world tilts express
+  a view that today's leaders are priced above the rest.
 
-## 6. Industry themes
+## 4. Themes
 
-- Energy transition and electrification: solar, copper, rare earths, grid and battery metals.
-- Critical minerals and supply security: rare earths, uranium, copper, reshoring industrials.
-- Digital scarcity: bitcoin and crypto funds.
-- Name a theme only when several holdings share it, and say how strongly it is expressed (a
-  small slice vs a core position).
+Name an industry theme (for example energy, metals, electrification or crypto) only when
+several holdings share it, and say how large it is. Describe a fund by what it holds, not by
+the story in its marketing.

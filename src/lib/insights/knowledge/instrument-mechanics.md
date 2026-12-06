@@ -40,7 +40,7 @@ broker's data and are authoritative: never contradict them or guess a different 
   A leveraged, defined-risk bullish bet.
 - **Bought (long) put:** gains if the underlying falls; loss limited to the premium. Either a
   hedge on something else held or an outright bearish bet. A basket of bought puts on one
-  industry (for example regional banks) with no matching long position is a directional bet
+  industry with no matching long position is a directional bet
   against that industry, not a hedge and not income.
 - **Sold (short) put:** collects premium; loses if the underlying falls below the strike, when
   the seller must buy it. Signals willingness to own the underlying lower ("paid to wait").
@@ -48,8 +48,8 @@ broker's data and are authoritative: never contradict them or guess a different 
   the underlying is also held; otherwise an uncapped bearish bet.
 - Only sold options collect premium. Never call a position an income or premium strategy unless
   its `held` is short.
-- Puts on several unrelated groups (banks, consumer staples, retail, a tech index) read as a
-  view on each group's valuation or fundamentals, not as one dip-buying plan. Group them by
+- Puts on several unrelated groups read as a view on each group's valuation or fundamentals,
+  not as one dip-buying plan. Group them by
   the theme their underlyings share.
 - Longer-dated options express a slower, structural view; very short-dated ones express a
   near-term trade.
@@ -66,7 +66,7 @@ broker's data and are authoritative: never contradict them or guess a different 
 ## 5. Reading direction across holdings
 
 - Net the bets by theme: a long inverse bond fund and short Treasury futures both say "higher
-  long-term yields"; bought puts on banks and a short regional-bank fund both say "bank stress".
+  long-term yields"; bought puts on an industry and a short position in that industry's fund both say the same thing.
 - Commodity miners and producers (held as stocks) are equity bets with commodity sensitivity.
 - Gold, silver and bitcoin funds are often held as hedges against currency debasement or
   financial repression rather than for growth.

@@ -17,7 +17,7 @@ Fields:
 
 1. headline: one sentence, at most 20 words, naming the portfolio's character (for example "A growth-heavy bet on inflation and hard assets, with little ballast").
 
-2. philosophy: one paragraph of 60 to 100 words. The worldview the holdings express, read only from what is held and how it is weighted: what they imply about the economy, inflation, rates, currencies, the business and long-term debt cycle, and any industry themes. Group the bets by theme, including the bearish ones (bought puts, inverse funds), and name the lens they express. End with one sentence on how it differs from a conventional, market-weighted portfolio. Describe; don't judge whether the owner is right or guess beliefs the holdings don't show.
+2. philosophy: one paragraph of 60 to 100 words. The worldview the holdings express, read only from what is held and how it is weighted: what they imply about the economy, inflation, rates, currencies, the business and long-term debt cycle, and any industry themes. Group the bets by theme, including the bearish ones (bought puts, inverse funds), and place the portfolio on the growth and inflation quadrants from the Macro Lenses reference. End with one sentence on how it differs from a conventional, market-weighted portfolio. Describe; don't judge whether the owner is right or guess beliefs the holdings don't show.
 
 3. scorecard: at most 3 bullets, each under 15 words, on how the portfolio compares with the benchmarks, conventional portfolios and top performers. Say it in words ("riskier than the S&P 500 for similar return").
 

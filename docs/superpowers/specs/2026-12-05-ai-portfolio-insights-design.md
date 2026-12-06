@@ -135,8 +135,9 @@ exposure direction, and inverse funds and bought puts have short exposure. Fix:
   `name`, and `gainsIf`, a payoff line computed in TS (`describeHolding` in `summary.ts`). Options are
   grouped per underlying and type ("KRE put"). The prompt treats these as authoritative.
 - Two more shared knowledge files: `instrument-mechanics.md` (inverse/leveraged funds, bought vs sold
-  options, futures) and `macro-lenses.md` (rate regimes, debt cycles, post-zero-rate refinancing,
-  flights to safety, money and industry themes). Both are neutral vocabulary, not forecasts.
+  options, futures) and `macro-lenses.md` (the growth/inflation quadrants macro funds use, plus rates, credit,
+  liquidity, currency and style dials). Both are neutral vocabulary, not forecasts; Joe asked that the
+  macro file avoid his own frameworks (for example Fourth Turning) to keep personal bias out.
 - `PROMPT_VERSION` 3 rewrites stored reads.
 
 ## Left to the builder

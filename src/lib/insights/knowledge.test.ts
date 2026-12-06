@@ -11,6 +11,6 @@ describe("loadKnowledge", () => {
     expect(k.text).toContain("# High Performers");
     expect(k.text).toContain("# Instrument Mechanics");
     expect(k.text).toContain("# Macro Lenses");
-    expect(k.version).toBe("2026-12-05+2026-12-05+2026-12-06+2026-12-06");
+    expect(k.version).toBe("2026-12-05+2026-12-05+2026-12-06+2026-12-06b");
   });
 });
