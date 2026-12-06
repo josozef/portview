@@ -9,6 +9,8 @@ import { rampStep } from "@/lib/charts/ramp";
 import { squarify } from "@/lib/charts/squarify";
 import { cn, formatCurrency } from "@/lib/utils";
 
+import { tileLines, useRenderedWidth } from "./use-rendered-width";
+
 const pct = new Intl.NumberFormat("en-US", {
   style: "percent",
   minimumFractionDigits: 1,
@@ -18,11 +20,12 @@ const pct = new Intl.NumberFormat("en-US", {
 type TileItem = { key: string; value: number; slice: ExposureSlice };
 
 const BOX_W = 800;
-const BOX_H = 280;
+const BOX_H = 340;
 
 /** Long exposure by asset class and sub-class, plus cash, as a treemap; shorts listed below. */
 export function AllocationTreemap({ exposure }: { exposure: ExposureSummary }) {
   const [open, setOpen] = useState<string | null>(null);
+  const [boxRef, width] = useRenderedWidth<HTMLDivElement>();
   const { tiles: slices, negativeCash } = treemapSlices(exposure);
   if (!slices.length && !exposure.short.length && !negativeCash) return <p className="text-muted-foreground text-sm">No positions yet.</p>;
 
@@ -38,11 +41,12 @@ export function AllocationTreemap({ exposure }: { exposure: ExposureSummary }) {
   return (
     <div className="flex flex-col gap-4">
       {slices.length > 0 && (
-        <div className="relative w-full" style={{ aspectRatio: `${BOX_W} / ${BOX_H}` }}>
+        <div ref={boxRef} className="relative w-full" style={{ aspectRatio: `${BOX_W} / ${BOX_H}` }}>
           {tiles.map((t) => {
             const label = classLabel(t.slice.assetClass, t.slice.subClass);
             const title = `${t.slice.subClass ? `${CLASS_LABEL[t.slice.assetClass]} · ` : ""}${label}: ${pct.format(t.slice.pct)} · ${formatCurrency(t.slice.value)}`;
-            const big = t.w > 12 && t.h > 16;
+            const scale = width / BOX_W;
+            const lines = width ? tileLines((t.w / 100) * BOX_W * scale, (t.h / 100) * BOX_H * scale) : 0;
             const clickable = t.slice.items.length > 0;
             const shade = rampStep(t.slice.value, maxValue);
             return (
@@ -59,19 +63,15 @@ export function AllocationTreemap({ exposure }: { exposure: ExposureSummary }) {
               >
                 <span
                   className={cn(
-                    "flex size-full flex-col items-start overflow-hidden rounded px-2.5 py-2 text-[13px]",
+                    "flex size-full flex-col items-start overflow-hidden rounded px-2.5 py-2 text-[13px] leading-[18px]",
                     clickable && "hover:brightness-95",
                     open === t.key && "outline-foreground outline-2 -outline-offset-2",
                   )}
                   style={{ background: shade.bg, color: shade.fg }}
                 >
-                  {big && (
-                    <>
-                      <span className="w-full truncate font-semibold">{label}</span>
-                      <span className="tabular-nums">{pct.format(t.slice.pct)}</span>
-                      {t.h > 24 && <span className="text-[11px] tabular-nums opacity-90">{formatCurrency(t.slice.value)}</span>}
-                    </>
-                  )}
+                  {lines >= 1 && <span className="w-full truncate font-semibold">{label}</span>}
+                  {lines >= 2 && <span className="tabular-nums">{pct.format(t.slice.pct)}</span>}
+                  {lines >= 3 && <span className="text-[11px] tabular-nums opacity-90">{formatCurrency(t.slice.value)}</span>}
                 </span>
               </button>
             );
