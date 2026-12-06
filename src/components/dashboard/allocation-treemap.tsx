@@ -24,7 +24,7 @@ const BOX_H = 340;
 
 /** Long exposure by asset class and sub-class, plus cash, as a treemap; shorts listed below. */
 export function AllocationTreemap({ exposure }: { exposure: ExposureSummary }) {
-  const [open, setOpen] = useState<string | null>(null);
+  const [hover, setHover] = useState<string | null>(null);
   const [boxRef, width] = useRenderedWidth<HTMLDivElement>();
   const { tiles: slices, negativeCash } = treemapSlices(exposure);
   if (!slices.length && !exposure.short.length && !negativeCash) return <p className="text-muted-foreground text-sm">No positions yet.</p>;
@@ -36,36 +36,33 @@ export function AllocationTreemap({ exposure }: { exposure: ExposureSummary }) {
   }));
   const tiles = squarify(items, BOX_W, BOX_H);
   const maxValue = Math.max(...slices.map((sl) => sl.value), 0);
-  const selected = slices.find((s) => `${s.assetClass}:${s.subClass ?? ""}` === open) ?? null;
+  const active = tiles.find((t) => t.key === hover) ?? null;
 
   return (
     <div className="flex flex-col gap-4">
       {slices.length > 0 && (
-        <div ref={boxRef} className="relative w-full" style={{ aspectRatio: `${BOX_W} / ${BOX_H}` }}>
+        <div ref={boxRef} className="relative w-full" style={{ aspectRatio: `${BOX_W} / ${BOX_H}` }} onPointerLeave={() => setHover(null)}>
           {tiles.map((t) => {
             const label = classLabel(t.slice.assetClass, t.slice.subClass);
             const title = `${t.slice.subClass ? `${CLASS_LABEL[t.slice.assetClass]} · ` : ""}${label}: ${pct.format(t.slice.pct)} · ${formatCurrency(t.slice.value)}`;
             const scale = width / BOX_W;
             const lines = width ? tileLines((t.w / 100) * BOX_W * scale, (t.h / 100) * BOX_H * scale) : 0;
-            const clickable = t.slice.items.length > 0;
             const shade = rampStep(t.slice.value, maxValue);
             return (
-              <button
+              <div
                 key={t.key}
-                type="button"
-                title={title}
+                tabIndex={0}
                 aria-label={title}
-                aria-pressed={open === t.key}
-                disabled={!clickable}
-                onClick={() => setOpen(open === t.key ? null : t.key)}
-                className={cn("absolute p-px text-left", clickable && "cursor-pointer")}
+                onPointerEnter={() => setHover(t.key)}
+                onFocus={() => setHover(t.key)}
+                onBlur={() => setHover(null)}
+                className="absolute p-px text-left outline-none"
                 style={{ left: `${t.x}%`, top: `${t.y}%`, width: `${t.w}%`, height: `${t.h}%` }}
               >
                 <span
                   className={cn(
                     "flex size-full flex-col items-start overflow-hidden rounded px-2.5 py-2 text-[13px] leading-[18px]",
-                    clickable && "hover:brightness-95",
-                    open === t.key && "outline-foreground outline-2 -outline-offset-2",
+                    hover === t.key && "outline-foreground outline-2 -outline-offset-2",
                   )}
                   style={{ background: shade.bg, color: shade.fg }}
                 >
@@ -73,9 +70,10 @@ export function AllocationTreemap({ exposure }: { exposure: ExposureSummary }) {
                   {lines >= 2 && <span className="tabular-nums">{pct.format(t.slice.pct)}</span>}
                   {lines >= 3 && <span className="text-[11px] tabular-nums opacity-90">{formatCurrency(t.slice.value)}</span>}
                 </span>
-              </button>
+              </div>
             );
           })}
+          {active && <HoverCard tile={active} totalValue={exposure.totalValue} />}
         </div>
       )}
 
@@ -89,22 +87,6 @@ export function AllocationTreemap({ exposure }: { exposure: ExposureSummary }) {
         ))}
       </ul>
 
-      {selected && (
-        <div className="rounded-md border p-3 text-sm">
-          <p className="mb-2 font-medium">{classLabel(selected.assetClass, selected.subClass)}</p>
-          <ul className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
-            {selected.items.map((it) => (
-              <li key={it.symbol} className="contents">
-                <span className="truncate">{it.symbol}</span>
-                <span className="text-right tabular-nums">
-                  {pct.format(exposure.totalValue > 0 ? it.value / exposure.totalValue : 0)}
-                  <span className="text-muted-foreground"> · {formatCurrency(it.value)}</span>
-                </span>
-              </li>
-            ))}
-          </ul>
-        </div>
-      )}
 
       {(exposure.short.length > 0 || negativeCash) && (
         <div className="text-sm">
@@ -142,6 +124,47 @@ export function AllocationTreemap({ exposure }: { exposure: ExposureSummary }) {
             Classify symbols
           </Link>
         </p>
+      )}
+    </div>
+  );
+}
+
+const MAX_HOLDINGS = 8;
+
+/** The hovered tile's share, value and holdings, beside the tile (same card as the sector chart). */
+function HoverCard({ tile, totalValue }: { tile: { x: number; y: number; w: number; h: number; slice: ExposureSlice }; totalValue: number }) {
+  const { slice } = tile;
+  const holdings = [...slice.items].sort((a, b) => b.value - a.value);
+  return (
+    <div
+      role="tooltip"
+      className="bg-popover text-popover-foreground pointer-events-none absolute z-10 w-64 rounded-md border p-3 text-sm shadow-md"
+      style={{
+        ...(tile.x + tile.w / 2 > 50 ? { right: `${100 - tile.x}%` } : { left: `${tile.x + tile.w}%` }),
+        ...(tile.y + tile.h / 2 > 50 ? { bottom: `${100 - tile.y - tile.h}%` } : { top: `${tile.y}%` }),
+        marginInline: 6,
+      }}
+    >
+      <p className="font-medium">
+        {slice.subClass ? `${CLASS_LABEL[slice.assetClass]} · ` : ""}
+        {classLabel(slice.assetClass, slice.subClass)}
+      </p>
+      <p className="text-muted-foreground mb-2 tabular-nums">
+        {pct.format(slice.pct)} · {formatCurrency(slice.value)}
+      </p>
+      {holdings.length > 0 && (
+        <ul className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 border-t pt-2">
+          {holdings.slice(0, MAX_HOLDINGS).map((it) => (
+            <li key={it.symbol} className="contents">
+              <span className="truncate">{it.symbol}</span>
+              <span className="text-right tabular-nums">
+                {pct.format(totalValue > 0 ? it.value / totalValue : 0)}
+                <span className="text-muted-foreground"> · {formatCurrency(it.value)}</span>
+              </span>
+            </li>
+          ))}
+          {holdings.length > MAX_HOLDINGS && <li className="text-muted-foreground col-span-2 text-xs">+{holdings.length - MAX_HOLDINGS} more</li>}
+        </ul>
       )}
     </div>
   );
