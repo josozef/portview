@@ -465,11 +465,11 @@ export const demoPerformance: Performance = buildPerformance({
 export const demoClassedHoldingRows = demoHoldingRows.map((r) => {
   const funds = new Map(DEMO_FUNDS.filter((f) => f.usable).map((f) => [f.symbol, f.sector_weights]));
   const profiles = new Map(DEMO_PROFILES.map((p) => [p.symbol, p.sector]));
-  const position = { symbol: r.symbol, kind: r.kind, description: r.description, underlying_symbol: r.option?.underlying ?? null };
+  const position = { symbol: r.symbol, kind: r.kind, underlying_symbol: r.option?.underlying ?? null };
   const cls = rowClass(
     position,
-    { merged: DEMO_CLASSES, shared: DEMO_CLASSES, user: () => undefined },
-    { stockSector: (s) => profiles.get(s), fundSectors: (s) => funds.get(s) },
+    { shared: DEMO_CLASSES, user: () => undefined },
+    { stockSector: (s) => profiles.get(s), fundSectors: (s) => funds.get(s), isStock: (s) => profiles.has(s) && !funds.has(s) },
   );
   return { ...r, cls };
 });

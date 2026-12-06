@@ -120,7 +120,7 @@ export function AllocationTreemap({ exposure }: { exposure: ExposureSummary }) {
           {exposure.autoClassified.length === 1 ? "1 holding was" : `${exposure.autoClassified.length} holdings were`} classified automatically or not
           at all
           {exposure.unclassifiedPct !== 0 && ` (${pct.format(exposure.unclassifiedPct)} of total value unclassified)`}.{" "}
-          <Link href="/settings#classify" className="underline underline-offset-2">
+          <Link href="/holdings?class=missing" className="underline underline-offset-2">
             Classify symbols
           </Link>
         </p>

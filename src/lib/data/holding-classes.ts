@@ -23,14 +23,17 @@ export async function loadHoldingClasses(supabase: Supabase, positions: Tables<"
 
   const userRules = user.data ?? [];
   const userByKey = new Map(userRules.map((r) => [r.symbol.toUpperCase(), r]));
-  const lookups = {
-    merged: makeLookup(shared.data ?? [], userRules),
-    shared: makeLookup(shared.data ?? [], []),
-    user: (key: string) => userByKey.get(key),
-  };
+  const lookups = { shared: makeLookup(shared.data ?? [], []), user: (key: string) => userByKey.get(key) };
   const stockSector = new Map((profiles.data ?? []).map((p) => [p.symbol, p.sector]));
   const fundSectors = new Map((funds.data ?? []).filter((f) => f.usable).map((f) => [f.symbol, f.sector_weights]));
-  const sectors = { stockSector: (s: string) => stockSector.get(s), fundSectors: (s: string) => fundSectors.get(s) };
+  const fundKeys = new Set((funds.data ?? []).map((f) => f.symbol));
+  // A stock: held as one, or profiled as a single company (an option on it is then plainly equities).
+  const stocks = new Set([...positions.filter((p) => p.kind === "stock").map(classKeyFor), ...[...stockSector.keys()].filter((s) => !fundKeys.has(s))]);
+  const sectors = {
+    stockSector: (s: string) => stockSector.get(s),
+    fundSectors: (s: string) => fundSectors.get(s),
+    isStock: (s: string) => stocks.has(s),
+  };
 
   return new Map(positions.map((p) => [p.id, rowClass(p, lookups, sectors)]));
 }

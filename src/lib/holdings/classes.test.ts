@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { makeLookup, type ClassRule } from "@/lib/allocation/classify";
 
-import { rowClass, sectorFor, type SectorSources } from "./classes";
+import { rowClass, sectorFor } from "./classes";
 
 const rule = (symbol: string, r: Partial<ClassRule>): ClassRule & { symbol: string } => ({
   symbol,
@@ -13,17 +13,18 @@ const rule = (symbol: string, r: Partial<ClassRule>): ClassRule & { symbol: stri
   ...r,
 });
 
-const sources = (stocks: Record<string, string>, funds: Record<string, Record<string, number>> = {}): SectorSources => ({
-  stockSector: (s) => stocks[s],
-  fundSectors: (s) => funds[s],
+const sources = (stocks: Record<string, string>, funds: Record<string, Record<string, number>> = {}) => ({
+  stockSector: (s: string) => stocks[s],
+  fundSectors: (s: string) => funds[s],
+  isStock: (s: string) => s in stocks,
 });
 
 function lookups(shared: (ClassRule & { symbol: string })[], user: (ClassRule & { symbol: string })[]) {
   const userMap = new Map(user.map((u) => [u.symbol, u]));
-  return { merged: makeLookup(shared, user), shared: makeLookup(shared, []), user: (k: string) => userMap.get(k) };
+  return { shared: makeLookup(shared, []), user: (k: string) => userMap.get(k) };
 }
 
-const stock = { symbol: "AAPL", kind: "stock" as const, description: "Apple", underlying_symbol: null };
+const stock = { symbol: "AAPL", kind: "stock" as const, underlying_symbol: null };
 
 describe("sectorFor", () => {
   it("uses a stock's own sector, with one name for EODHD's variants", () => {
@@ -46,24 +47,35 @@ describe("sectorFor", () => {
 });
 
 describe("rowClass", () => {
-  it("shows the built-in class when the user has no choice", () => {
+  it("counts a stock as Equities without asking", () => {
     const c = rowClass(stock, lookups([], []), sources({ AAPL: "Technology" }));
-    expect(c).toMatchObject({ key: "AAPL", label: "Equities", auto: false, mine: null, defaultLabel: "Equities", defaultValue: "equities", sector: "Technology" });
+    expect(c).toMatchObject({ key: "AAPL", label: "Equities", needsClass: false, mine: null, defaultLabel: "Equities", defaultValue: "equities", sector: "Technology" });
+  });
+  it("asks for a class for a fund with no rule, and still shows its sector", () => {
+    const kre = { symbol: "KRE", kind: "etf" as const, underlying_symbol: null };
+    const c = rowClass(kre, lookups([], []), sources({}, { KRE: { Financial: 1 } }));
+    expect(c).toMatchObject({ label: null, needsClass: true, defaultLabel: null, defaultValue: null, sector: "Financial Services" });
   });
   it("lets the user's choice win and remembers the default", () => {
-    const gld = { symbol: "GLD", kind: "etf" as const, description: "SPDR Gold", underlying_symbol: null };
-    const c = rowClass(gld, lookups([], [rule("GLD", { asset_class: "commodities", sub_class: "precious_metals" })]), sources({}));
-    expect(c).toMatchObject({ label: "Commodities · Precious metals", mine: "commodities:precious_metals", defaultLabel: "Equities", sector: null });
+    const gld = { symbol: "GLD", kind: "etf" as const, underlying_symbol: null };
+    const c = rowClass(gld, lookups([rule("GLD", {})], [rule("GLD", { asset_class: "commodities", sub_class: "precious_metals" })]), sources({}));
+    expect(c).toMatchObject({ label: "Commodities · Precious metals", needsClass: false, mine: "commodities:precious_metals", defaultLabel: "Equities", sector: null });
   });
-  it("classifies an option by its underlying", () => {
-    const opt = { symbol: "SPY 250117C500", kind: "option" as const, description: null, underlying_symbol: "spy" };
+  it("classifies an option on a stock as Equities, and one on an unknown fund as needing a class", () => {
+    const onStock = { symbol: "NVDA 261218P160", kind: "option" as const, underlying_symbol: "nvda" };
+    expect(rowClass(onStock, lookups([], []), sources({ NVDA: "Technology" }))).toMatchObject({ key: "NVDA", label: "Equities", needsClass: false });
+    const onFund = { symbol: "XLP 261218C80", kind: "option" as const, underlying_symbol: "XLP" };
+    expect(rowClass(onFund, lookups([], []), sources({}))).toMatchObject({ key: "XLP", needsClass: true });
+  });
+  it("uses a shared rule for an option's underlying fund", () => {
+    const opt = { symbol: "SPY 250117C500", kind: "option" as const, underlying_symbol: "spy" };
     const c = rowClass(opt, lookups([rule("SPY", {})], []), sources({}, { SPY: { Technology: 0.3, Healthcare: 0.7 } }));
     expect(c).toMatchObject({ key: "SPY", label: "Equities", sector: "Healthcare" });
   });
-  it("flags an inverse fund and an unclassified future", () => {
-    const sh = { symbol: "SH", kind: "etf" as const, description: null, underlying_symbol: null };
+  it("flags an inverse fund and asks for a class for a future", () => {
+    const sh = { symbol: "SH", kind: "etf" as const, underlying_symbol: null };
     expect(rowClass(sh, lookups([rule("SH", { direction: -1 })], []), sources({})).inverse).toBe(true);
-    const fut = { symbol: "/ZNH6", kind: "future" as const, description: null, underlying_symbol: null };
-    expect(rowClass(fut, lookups([], []), sources({}))).toMatchObject({ key: "/ZN", label: "Unclassified", auto: true, defaultValue: null });
+    const fut = { symbol: "/ZNH6", kind: "future" as const, underlying_symbol: null };
+    expect(rowClass(fut, lookups([], []), sources({}))).toMatchObject({ key: "/ZN", needsClass: true });
   });
 });

@@ -1,13 +1,12 @@
 import { connection as requestTime } from "next/server";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Suspense } from "react";
 
 import { disconnect, linkBrokerage, syncNow } from "@/app/(app)/settings/actions";
 import { CardsSkeleton } from "@/components/page-skeletons";
 import { PageHeader } from "@/components/page-header";
 import { AccountsList } from "@/components/settings/accounts-list";
-import { ClassifySymbols, ManualAccountClassForm, type SymbolClassRow } from "@/components/settings/classify-symbols";
+import { ManualAccountClassForm } from "@/components/settings/manual-account-class-form";
 import { ConnectionForm } from "@/components/settings/connection-form";
 import { ManualAccountForm } from "@/components/settings/manual-account-form";
 import { ManualPositionsEditor } from "@/components/settings/manual-positions-editor";
@@ -19,7 +18,6 @@ import { Badge } from "@/components/ui/badge";
 import { SubmitButton } from "@/components/submit-button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { choiceValue } from "@/lib/allocation/class-input";
-import { classKeyFor } from "@/lib/allocation/classify";
 import { ytdStart } from "@/lib/dashboard/compute";
 import { etToday, marketDate } from "@/lib/dates";
 import { loadLatestSnapshots, loadPortfolios } from "@/lib/data/queries";
@@ -67,7 +65,6 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Search>
   ]);
   const firstSyncOf = new Map(firstSyncs);
   const importAccounts = (accounts ?? []).map((a) => ({ id: a.id, name: a.display_name, source: a.source, firstSyncDate: firstSyncOf.get(a.id) ?? null }));
-  const classRows = await loadSymbolClassRows(supabase, (accounts ?? []).filter((a) => a.source !== "manual").map((a) => a.id));
   await requestTime(); // request time, not prerender: the date below must be today's
   const defaultDate = marketDate(new Date());
 
@@ -197,44 +194,8 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Search>
         </CardContent>
       </Card>
 
-      <Card id="classify" className="mt-6 scroll-mt-20">
-        <CardHeader>
-          <CardTitle>Classify symbols</CardTitle>
-          <CardDescription>
-            Holdings PortSniper doesn&apos;t recognise yet, and any you&apos;ve classified yourself. The dashboard groups them by what they move with.
-            You can also set any holding&apos;s class from the Class column on{" "}
-            <Link href="/holdings" className="underline underline-offset-2">
-              Holdings
-            </Link>
-            .
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <ClassifySymbols rows={classRows} />
-        </CardContent>
-      </Card>
     </>
   );
-}
-
-type Supabase = Awaited<ReturnType<typeof createClient>>;
-
-/** Held symbols (synced accounts) with no shared class, plus every symbol the user classified. */
-async function loadSymbolClassRows(supabase: Supabase, accountIds: string[]): Promise<SymbolClassRow[]> {
-  const [{ data: positions }, { data: mine }] = await Promise.all([
-    accountIds.length
-      ? supabase.from("positions").select("symbol, kind, underlying_symbol").in("account_id", accountIds).neq("kind", "cash_equivalent")
-      : Promise.resolve({ data: [] }),
-    supabase.from("user_instrument_classes").select("symbol, asset_class, sub_class, direction"),
-  ]);
-  // Stocks fall back to Equities with confidence; list them only if the user classified them.
-  const held = [...new Set((positions ?? []).filter((p) => p.kind !== "stock").map(classKeyFor))];
-  const { data: shared } = held.length ? await supabase.from("instrument_classes").select("symbol").in("symbol", held) : { data: [] };
-  const known = new Set((shared ?? []).map((r) => r.symbol));
-  const rows = new Map<string, SymbolClassRow>();
-  for (const symbol of held) if (!known.has(symbol)) rows.set(symbol, { symbol, value: "", inverse: false, mine: false });
-  for (const r of mine ?? []) rows.set(r.symbol, { symbol: r.symbol, value: choiceValue(r.asset_class, r.sub_class), inverse: r.direction === -1, mine: true });
-  return [...rows.values()].sort((a, b) => Number(a.mine) - Number(b.mine) || a.symbol.localeCompare(b.symbol));
 }
 
 export default function SettingsPage({ searchParams }: { searchParams: Promise<Search> }) {

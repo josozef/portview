@@ -1,8 +1,8 @@
 import { choiceValue } from "@/lib/allocation/class-input";
-import { classify, classKeyFor, type ClassLookup } from "@/lib/allocation/classify";
+import { classKeyFor, type ClassLookup } from "@/lib/allocation/classify";
 import { CLASS_LABEL, SUB_CLASS_LABEL, type ClassKey } from "@/lib/allocation/taxonomy";
 import { sectorName } from "@/lib/lookthrough/compute";
-import type { PositionKind, SubClass } from "@/types/database";
+import type { AssetClass, PositionKind, SubClass } from "@/types/database";
 
 /** "Commodities · Energy", or just "Equities". */
 const fullLabel = (c: ClassKey, s: SubClass | null) => (s ? `${CLASS_LABEL[c]} · ${SUB_CLASS_LABEL[s]}` : CLASS_LABEL[c]);
@@ -11,15 +11,14 @@ const fullLabel = (c: ClassKey, s: SubClass | null) => (s ? `${CLASS_LABEL[c]} �
 export type RowClass = {
   /** The symbol the class is stored under: an option's underlying, a future's /ROOT, else the symbol. */
   key: string;
-  label: string;
-  /** Guessed from the security type rather than a known rule. */
-  auto: boolean;
-  /** The user's own choice ("equities", "commodities:energy"), or null when the built-in class applies. */
+  /** The class in effect, or null when nothing places the holding and the user must pick one. */
+  label: string | null;
+  needsClass: boolean;
+  /** The user's own choice ("equities", "commodities:energy"), or null. */
   mine: string | null;
   inverse: boolean;
-  /** What applies with no choice of the user's: the shared rule or the guess from the security type. */
-  defaultLabel: string;
-  /** The default's form value, or null when the default is Unclassified (nothing to save an inverse flag on). */
+  /** What applies with no choice of the user's (a known rule, or Equities for a stock), if anything. */
+  defaultLabel: string | null;
   defaultValue: string | null;
   sector: string | null;
   /** Fund sectors behind "Diversified": the largest few, as "Technology 31%". */
@@ -38,7 +37,8 @@ const SECTOR_FUND_SHARE = 0.6;
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 
 export function sectorFor(key: string, assetClass: string, src: SectorSources): Pick<RowClass, "sector" | "sectorDetail"> {
-  if (assetClass !== "equities") return { sector: null, sectorDetail: null };
+  // A holding still waiting for a class shows its sector too: that helps pick one.
+  if (assetClass !== "equities" && assetClass !== "unclassified") return { sector: null, sectorDetail: null };
   const weights = src.fundSectors(key);
   if (weights) {
     const merged = new Map<string, number>();
@@ -61,27 +61,33 @@ export function sectorFor(key: string, assetClass: string, src: SectorSources): 
   return { sector: stock ? sectorName(stock) : null, sectorDetail: null };
 }
 
-type PositionLite = { symbol: string; kind: PositionKind; description: string | null; underlying_symbol: string | null };
-type UserRule = { asset_class: Parameters<typeof choiceValue>[0]; sub_class: Parameters<typeof choiceValue>[1]; direction: 1 | -1 };
+type PositionLite = { symbol: string; kind: PositionKind; underlying_symbol: string | null };
+type UserRule = { asset_class: AssetClass; sub_class: SubClass | null; direction: 1 | -1 };
 
-/** Class and sector for one position. `merged` has the user's rules over the shared ones; `shared` has the shared ones alone. */
+/**
+ * Class and sector for one position. Only a known rule, the user's choice, or a plain stock (or an
+ * option on one) counts as classified: nothing is guessed from the security type here, so every
+ * fund or future without a rule asks for a class.
+ */
 export function rowClass(
   p: PositionLite,
-  lookups: { merged: ClassLookup; shared: ClassLookup; user: (key: string) => UserRule | undefined },
-  sectors: SectorSources,
+  lookups: { shared: ClassLookup; user: (key: string) => UserRule | undefined },
+  sources: SectorSources & { isStock: (key: string) => boolean },
 ): RowClass {
   const key = classKeyFor(p);
-  const effective = classify(p, lookups.merged);
-  const fallback = classify(p, lookups.shared);
+  const shared = lookups.shared(key);
   const mine = lookups.user(key);
+  const plainStock = p.kind === "stock" || (p.kind === "option" && sources.isStock(key));
+  const fallback: UserRule | null = shared ?? (plainStock ? { asset_class: "equities", sub_class: null, direction: 1 } : null);
+  const effective = mine ?? fallback;
   return {
     key,
-    label: fullLabel(effective.assetClass, effective.subClass),
-    auto: effective.auto,
+    label: effective ? fullLabel(effective.asset_class, effective.sub_class) : null,
+    needsClass: !effective,
     mine: mine ? choiceValue(mine.asset_class, mine.sub_class) : null,
-    inverse: effective.direction === -1,
-    defaultLabel: fullLabel(fallback.assetClass, fallback.subClass),
-    defaultValue: fallback.assetClass === "unclassified" ? null : choiceValue(fallback.assetClass, fallback.subClass),
-    ...sectorFor(key, effective.assetClass, sectors),
+    inverse: effective?.direction === -1,
+    defaultLabel: fallback ? fullLabel(fallback.asset_class, fallback.sub_class) : null,
+    defaultValue: fallback ? choiceValue(fallback.asset_class, fallback.sub_class) : null,
+    ...sectorFor(key, effective?.asset_class ?? "unclassified", sources),
   };
 }
