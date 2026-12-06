@@ -213,6 +213,21 @@ type SyncRunRow = {
   error: string | null;
 };
 
+type PortfolioInsightRow = {
+  user_id: string;
+  scope: string;
+  status: "ready" | "generating" | "failed";
+  fingerprint: string | null;
+  knowledge_version: string | null;
+  model: string | null;
+  content: unknown;
+  generated_at: string | null;
+  started_at: string | null;
+  error: string | null;
+  refresh_day: string | null;
+  refresh_count: number;
+};
+
 export type Database = {
   public: {
     Tables: {
@@ -233,6 +248,8 @@ export type Database = {
       user_instrument_classes: Table<UserInstrumentClassRow, "symbol" | "asset_class">;
       fund_exposures: Table<FundExposureRow, "symbol">;
       security_profiles: Table<SecurityProfileRow, "symbol">;
+      portfolio_insights: Table<PortfolioInsightRow, "user_id" | "scope" | "status">;
+      user_preferences: Table<{ user_id: string; ai_insights_enabled: boolean }, "user_id">;
     };
     Views: {
       provider_connections_public: {
