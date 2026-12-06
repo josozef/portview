@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { BrandWordmark } from "@/components/brand/brand-wordmark";
 import { FlowRow } from "@/components/cash-flows/flow-row";
 import { DashboardBody } from "@/components/dashboard/dashboard-body";
+import { demoInsight } from "@/lib/demo/insight";
 import { DividendSummary } from "@/components/holdings/dividend-summary";
 import { DividendsTable } from "@/components/holdings/dividends-table";
 import { HoldingsTable } from "@/components/holdings/holdings-table";
@@ -93,6 +94,22 @@ function DashboardScreen() {
   );
 }
 
+function InsightsScreen() {
+  return (
+    <Frame screen="insights" active="Dashboard">
+      <PageHeader title="Dashboard" description="Performance, risk and exposure across your accounts." />
+      <DashboardBody
+        perf={demoPerformance}
+        latest={demoReturns.latest}
+        totalValue={demoTotals.totalValue}
+        exposure={demoExposure}
+        lookThrough={demoLookThrough}
+        insight={demoInsight}
+      />
+    </Frame>
+  );
+}
+
 function HoldingsToolbar({ view }: { view: string }) {
   return (
     <div className="flex items-center justify-between">
@@ -178,6 +195,7 @@ export default function DemoScreensPage() {
   return (
     <main className="bg-muted flex flex-col items-start gap-10 p-10">
       <DashboardScreen />
+      <InsightsScreen />
       <HoldingsScreen />
       <DividendsScreen />
       <CashFlowsScreen />

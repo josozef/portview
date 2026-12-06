@@ -6,11 +6,16 @@ import { LongShort } from "@/components/dashboard/long-short";
 import { ReturnHero } from "@/components/dashboard/return-hero";
 import { RiskPanel } from "@/components/dashboard/risk-panel";
 import { ValueChart } from "@/components/dashboard/value-chart";
+import { GuardrailChips } from "@/components/dashboard/insights/guardrail-chips";
+import { InsightNote } from "@/components/dashboard/insights/insight-note";
+import { PortfolioReadCard } from "@/components/dashboard/insights/portfolio-read-card";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ExposureSummary } from "@/lib/allocation/exposure";
 import type { DashboardReturns } from "@/lib/dashboard/compute";
 import { CHART_BENCHMARKS, type Performance } from "@/lib/dashboard/performance";
+import type { InsightView } from "@/lib/insights/refresh";
 import type { LookThrough } from "@/lib/lookthrough/compute";
+import { CLASS_LABEL, type ClassKey } from "@/lib/allocation/taxonomy";
 import { cn, formatCurrency, formatPercent } from "@/lib/utils";
 
 const asOf = (d: string) =>
@@ -28,7 +33,12 @@ export function DashboardBody({
   exposure,
   lookThrough,
   banners,
+  insight,
+  insightPortfolio = null,
 }: {
+  /** The AI portfolio read; absent (demo screens) or "off" renders nothing extra. */
+  insight?: InsightView;
+  insightPortfolio?: string | null;
   perf: Performance;
   latest: DashboardReturns["latest"];
   totalValue: number;
@@ -39,6 +49,7 @@ export function DashboardBody({
   return (
     <div className="flex flex-col gap-4">
       {banners}
+      {insight && <PortfolioReadCard view={insight} portfolio={insightPortfolio} />}
       <div className="grid gap-4 lg:grid-cols-3">
         <ReturnHero perf={perf} />
         <Card className="lg:col-span-2">
@@ -62,7 +73,21 @@ export function DashboardBody({
         </Card>
       </div>
 
-      <RiskPanel rows={perf.risk} riskFreeAvg={perf.riskFreeAvg} start={perf.start} end={perf.end} estimated={perf.estimated} />
+      <RiskPanel
+        rows={perf.risk}
+        riskFreeAvg={perf.riskFreeAvg}
+        start={perf.start}
+        end={perf.end}
+        estimated={perf.estimated}
+        footer={
+          insight && (
+            <div className="mt-4 flex flex-col gap-2">
+              <GuardrailChips view={insight} kinds={["volatility", "beta"]} />
+              <InsightNote view={insight} text={(c) => c.riskNote} />
+            </div>
+          )
+        }
+      />
 
       <div className="grid items-start gap-4 lg:grid-cols-5">
         <div className="flex min-w-0 flex-col gap-4 lg:col-span-3">
@@ -74,8 +99,23 @@ export function DashboardBody({
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
+              <GuardrailChips view={insight} kinds={["class", "holding", "sector"]} />
               <AllocationTreemap exposure={exposure} />
               <LongShort exposure={exposure} />
+              <InsightNote view={insight} text={(c) => c.allocationNote} />
+              {insight?.content && insight.content.allocation.length > 0 && (
+                <details className="text-sm">
+                  <summary className="text-muted-foreground cursor-pointer text-xs">Notes by asset class</summary>
+                  <dl className="mt-2 flex flex-col gap-2">
+                    {insight.content.allocation.map((a) => (
+                      <div key={a.classKey}>
+                        <dt className="font-medium">{CLASS_LABEL[a.classKey as ClassKey] ?? a.classKey}</dt>
+                        <dd className="text-muted-foreground">{a.note}</dd>
+                      </div>
+                    ))}
+                  </dl>
+                </details>
+              )}
             </CardContent>
           </Card>
           <SectorExposureCard lt={lookThrough} />

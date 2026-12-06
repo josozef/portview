@@ -21,7 +21,8 @@ export type ExposureSlice = {
   subClass: SubClass | null;
   value: number;
   pct: number;
-  items: { symbol: string; value: number }[];
+  /** `manual` marks a manual account, whose `symbol` is its display name. */
+  items: { symbol: string; value: number; manual?: boolean }[];
 };
 
 export type ExposureSummary = {
@@ -93,7 +94,7 @@ export function buildExposure(inputs: ExposureInput[], cash: number, totalValue:
     slice.value += value;
     const same = slice.items.find((i) => i.symbol === name);
     if (same) same.value += value;
-    else slice.items.push({ symbol: name, value });
+    else slice.items.push(p.label ? { symbol: name, value, manual: true } : { symbol: name, value });
     side.set(key, slice);
   }
 
