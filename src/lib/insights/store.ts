@@ -5,6 +5,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/types/database";
 
 import { DAILY_REFRESH_CAP, GENERATION_TIMEOUT_MS } from "./config";
+import type { Weights } from "./fingerprint";
 import type { InsightContent } from "./schema";
 
 /** The per-request server client, or the admin client after the caller has fixed `userId` from auth. */
@@ -13,6 +14,8 @@ export type InsightDb = SupabaseClient<Database>;
 export type StoredInsight = {
   status: "ready" | "generating" | "failed";
   fingerprint: string | null;
+  /** Holding weights the content was written for. */
+  weights: Weights | null;
   knowledgeVersion: string | null;
   model: string | null;
   content: InsightContent | null;
@@ -29,7 +32,7 @@ export async function getInsight(db: InsightDb, userId: string, scope: string): 
   const row = check(
     await db
       .from("portfolio_insights")
-      .select("status, fingerprint, knowledge_version, model, content, generated_at, started_at")
+      .select("status, fingerprint, weights, knowledge_version, model, content, generated_at, started_at")
       .eq("user_id", userId)
       .eq("scope", scope)
       .maybeSingle(),
@@ -38,6 +41,7 @@ export async function getInsight(db: InsightDb, userId: string, scope: string): 
   return {
     status: row.status,
     fingerprint: row.fingerprint,
+    weights: (row.weights as Weights | null) ?? null,
     knowledgeVersion: row.knowledge_version,
     model: row.model,
     content: (row.content as InsightContent | null) ?? null,
@@ -66,7 +70,7 @@ export async function claimGeneration(db: InsightDb, userId: string, scope: stri
       .update({ status: "generating", started_at: startedAt })
       .eq("user_id", userId)
       .eq("scope", scope)
-      .or(`status.neq.generating,started_at.lt.${cutoff}`)
+      .or(`status.neq.generating,started_at.lt."${cutoff}"`)
       .select("user_id"),
   );
   return Boolean(updated && updated.length);
@@ -76,7 +80,7 @@ export async function saveInsight(
   db: InsightDb,
   userId: string,
   scope: string,
-  row: { fingerprint: string; knowledgeVersion: string; model: string; content: InsightContent },
+  row: { fingerprint: string; weights: Weights; knowledgeVersion: string; model: string; content: InsightContent },
 ): Promise<void> {
   check(
     await db
@@ -84,6 +88,7 @@ export async function saveInsight(
       .update({
         status: "ready",
         fingerprint: row.fingerprint,
+        weights: row.weights,
         knowledge_version: row.knowledgeVersion,
         model: row.model,
         content: row.content,
@@ -109,23 +114,43 @@ export function nextRefresh(
   return { allowed: true, refresh_day: today, refresh_count: count + 1 };
 }
 
-/** Uses one of today's manual refreshes; false when the cap is reached. */
+/**
+ * Uses one of today's manual refreshes; false at the cap. Each write is conditional, so two concurrent
+ * calls can't both take the last one. Call with the admin client: users can only read this table.
+ */
 export async function takeRefresh(db: InsightDb, userId: string, scope: string, today: string): Promise<boolean> {
-  const row = check(
-    await db.from("portfolio_insights").select("refresh_day, refresh_count").eq("user_id", userId).eq("scope", scope).maybeSingle(),
-  );
-  const next = nextRefresh(row ?? { refresh_day: null, refresh_count: 0 }, today);
-  if (!next.allowed) return false;
-  if (row) {
-    check(
-      await db
-        .from("portfolio_insights")
-        .update({ refresh_day: next.refresh_day, refresh_count: next.refresh_count })
-        .eq("user_id", userId)
-        .eq("scope", scope),
-    );
-  }
-  return true;
+  const rows = (r: { data: unknown }) => Array.isArray(r.data) && r.data.length > 0;
+  // First refresh ever for this scope: create the row already counted.
+  const inserted = await db
+    .from("portfolio_insights")
+    .upsert({ user_id: userId, scope, status: "ready", refresh_day: today, refresh_count: 1 }, { onConflict: "user_id,scope", ignoreDuplicates: true })
+    .select("user_id");
+  check(inserted);
+  if (rows(inserted)) return true;
+  // First refresh today.
+  const newDay = await db
+    .from("portfolio_insights")
+    .update({ refresh_day: today, refresh_count: 1 })
+    .eq("user_id", userId)
+    .eq("scope", scope)
+    .or(`refresh_day.is.null,refresh_day.neq.${today}`)
+    .select("user_id");
+  check(newDay);
+  if (rows(newDay)) return true;
+  // Another refresh today: increment if still under the cap and unchanged since we read it.
+  const row = check(await db.from("portfolio_insights").select("refresh_count").eq("user_id", userId).eq("scope", scope).maybeSingle());
+  const count = row?.refresh_count ?? DAILY_REFRESH_CAP;
+  if (!nextRefresh({ refresh_day: today, refresh_count: count }, today).allowed) return false;
+  const bumped = await db
+    .from("portfolio_insights")
+    .update({ refresh_count: count + 1 })
+    .eq("user_id", userId)
+    .eq("scope", scope)
+    .eq("refresh_day", today)
+    .eq("refresh_count", count)
+    .select("user_id");
+  check(bumped);
+  return rows(bumped);
 }
 
 export async function insightsEnabled(db: InsightDb, userId: string): Promise<boolean> {

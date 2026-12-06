@@ -40,12 +40,20 @@ export function buildInsightInput({ exposure, lookThrough, perf }: { exposure: E
   const total = exposure.totalValue;
   const share = (v: number) => (total > 0 ? v / total : 0);
 
+  // Manual accounts carry their display name as the symbol; the model gets a neutral label instead.
+  const manualLabels = new Map<string, string>();
+  const labelOf = (item: { symbol: string; manual?: boolean }) => {
+    if (!item.manual) return item.symbol;
+    if (!manualLabels.has(item.symbol)) manualLabels.set(item.symbol, `Manual account ${manualLabels.size + 1}`);
+    return manualLabels.get(item.symbol)!;
+  };
   const bySymbol = new Map<string, InsightHolding>();
   for (const [side, slices] of [["long", exposure.long], ["short", exposure.short]] as const) {
     for (const s of slices) {
       for (const item of s.items) {
-        const k = `${side}:${item.symbol}`;
-        const h = bySymbol.get(k) ?? { symbol: item.symbol, assetClass: s.assetClass, subClass: s.subClass, side, pct: 0 };
+        const symbol = labelOf(item);
+        const k = `${side}:${symbol}`;
+        const h = bySymbol.get(k) ?? { symbol, assetClass: s.assetClass, subClass: s.subClass, side, pct: 0 };
         h.pct += share(Math.abs(item.value));
         bySymbol.set(k, h);
       }

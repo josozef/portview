@@ -63,3 +63,10 @@ describe("generateInsight", () => {
     expect(userMessage(input)).not.toContain(String(TOTAL));
   });
 });
+
+describe("client limits", () => {
+  it("Final#4: bounds each request so a failure is recorded before the route times out", async () => {
+    const { clientOptions } = await import("./generate");
+    expect(clientOptions).toEqual({ timeout: 60_000, maxRetries: 1 });
+  });
+});

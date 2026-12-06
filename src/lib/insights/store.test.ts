@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 
 vi.mock("server-only", () => ({}));
 
-import { claimGeneration, failInsight, nextRefresh, type InsightDb } from "./store";
+import { claimGeneration, failInsight, nextRefresh, takeRefresh, type InsightDb } from "./store";
 
 /** A chainable stand-in for the Supabase query builder: records calls, resolves to `result`. */
 function fakeDb(results: { data: unknown; error: null }[]) {
@@ -35,7 +35,7 @@ describe("claimGeneration", () => {
     expect(await claimGeneration(db, "u", "all", now)).toBe(false);
     const or = calls.find((c) => c.method === "or");
     expect(String(or?.args[0])).toContain("status.neq.generating");
-    expect(String(or?.args[0])).toContain("started_at.lt.2026-12-06T11:55:00.000Z");
+    expect(String(or?.args[0])).toContain('started_at.lt."2026-12-06T11:55:00.000Z"');
   });
 });
 
@@ -59,5 +59,35 @@ describe("nextRefresh", () => {
     }
     expect(nextRefresh(row, "2026-12-06").allowed).toBe(false);
     expect(nextRefresh(row, "2026-12-07")).toEqual({ allowed: true, refresh_day: "2026-12-07", refresh_count: 1 });
+  });
+});
+
+describe("takeRefresh", () => {
+  it("Final#2: counts the first refresh of a scope by inserting the row", async () => {
+    const { db, calls } = fakeDb([{ data: [{ user_id: "u" }], error: null }]);
+    expect(await takeRefresh(db, "u", "all", "2026-12-06")).toBe(true);
+    expect(calls.find((c) => c.method === "upsert")?.args[0]).toMatchObject({ refresh_day: "2026-12-06", refresh_count: 1 });
+  });
+
+  it("Final#2: refuses at the cap", async () => {
+    const { db } = fakeDb([
+      { data: [], error: null },
+      { data: [], error: null },
+      { data: { refresh_count: 3 }, error: null },
+    ]);
+    expect(await takeRefresh(db, "u", "all", "2026-12-06")).toBe(false);
+  });
+
+  it("Final#2: increments only if nobody else did in between", async () => {
+    const { db, calls } = fakeDb([
+      { data: [], error: null },
+      { data: [], error: null },
+      { data: { refresh_count: 1 }, error: null },
+      { data: [], error: null },
+    ]);
+    expect(await takeRefresh(db, "u", "all", "2026-12-06")).toBe(false);
+    const updates = calls.filter((c) => c.method === "update");
+    expect(updates.at(-1)?.args[0]).toEqual({ refresh_count: 2 });
+    expect(calls.some((c) => c.method === "eq" && c.args[0] === "refresh_count" && c.args[1] === 1)).toBe(true);
   });
 });

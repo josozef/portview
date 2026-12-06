@@ -7,6 +7,7 @@ create table public.portfolio_insights (
   scope             text not null check (scope <> ''),
   status            text not null check (status in ('ready', 'generating', 'failed')),
   fingerprint       text,
+  weights           jsonb,
   knowledge_version text,
   model             text,
   content           jsonb,
@@ -26,11 +27,12 @@ create table public.user_preferences (
 alter table public.portfolio_insights enable row level security;
 alter table public.user_preferences   enable row level security;
 
-create policy "Users manage their own portfolio insights"
-  on public.portfolio_insights for all
+-- Read-only for users: the server writes with the service role after checking who is signed in, so a
+-- user can't reset their own refresh cap or force regeneration (both spend the app's API budget).
+create policy "Users read their own portfolio insights"
+  on public.portfolio_insights for select
   to authenticated
-  using ((select auth.uid()) = user_id)
-  with check ((select auth.uid()) = user_id);
+  using ((select auth.uid()) = user_id);
 
 create policy "Users manage their own preferences"
   on public.user_preferences for all

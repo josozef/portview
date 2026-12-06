@@ -9,7 +9,9 @@ import { insightInputFromDashboard, insightScope } from "@/lib/insights/dashboar
 import { runGeneration } from "@/lib/insights/refresh";
 import { insightsEnabled, takeRefresh } from "@/lib/insights/store";
 import { parsePortfolioId } from "@/lib/portfolios/portfolios";
+import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
+import type { InsightDb } from "@/lib/insights/store";
 
 export type RefreshResult = { ok: boolean; reason?: "cap" | "off" | "auth" | "empty" };
 
@@ -29,7 +31,9 @@ export async function refreshInsight(portfolio: string | null): Promise<RefreshR
   if (!input.holdings.length) return { ok: false, reason: "empty" };
 
   const scope = insightScope(portfolioId);
-  if (!(await takeRefresh(supabase, user.id, scope, etToday(new Date())))) return { ok: false, reason: "cap" };
+  // Users can only read portfolio_insights; the counted write goes through the service role for this user.
+  const admin = createAdminClient() as unknown as InsightDb;
+  if (!(await takeRefresh(admin, user.id, scope, etToday(new Date())))) return { ok: false, reason: "cap" };
   await runGeneration(user.id, scope, input);
   revalidatePath("/dashboard");
   return { ok: true };

@@ -19,6 +19,9 @@ import { createClient } from "@/lib/supabase/server";
 
 export const metadata: Metadata = { title: "Dashboard" };
 
+/** The AI portfolio read rebuilds in after(), which shares this limit (seconds). */
+export const maxDuration = 300;
+
 type Search = { portfolio?: string; range?: string; vs?: string };
 
 function hrefWith(current: Search, patch: Search): string {

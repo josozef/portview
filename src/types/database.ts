@@ -218,6 +218,7 @@ type PortfolioInsightRow = {
   scope: string;
   status: "ready" | "generating" | "failed";
   fingerprint: string | null;
+  weights: unknown;
   knowledge_version: string | null;
   model: string | null;
   content: unknown;

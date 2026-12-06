@@ -10,6 +10,12 @@ import { INSIGHT_SCHEMA, type InsightContent, parseInsightContent } from "./sche
 import type { InsightInput } from "./summary";
 
 export type InsightClient = Pick<Anthropic, "beta">;
+
+/**
+ * Two attempts, each at most two 60 s requests (one SDK retry), fit inside the dashboard route's 300 s maxDuration,
+ * so a slow or failing run reaches failInsight instead of being killed mid-flight.
+ */
+export const clientOptions = { timeout: 60_000, maxRetries: 1 };
 export type GenerateResult = { ok: true; content: InsightContent; model: string } | { ok: false; error: string };
 
 type Attempt = { ok: true; content: InsightContent; model: string } | { ok: false; problem: string };
@@ -45,7 +51,7 @@ async function attempt(client: InsightClient, system: string, messages: Anthropi
 /** One assessment: one request, and one retry that names what was wrong with the first answer. */
 export async function generateInsight(input: InsightInput, deps: { client?: InsightClient; knowledge?: Knowledge } = {}): Promise<GenerateResult> {
   const knowledge = deps.knowledge ?? (await loadKnowledge());
-  const client = deps.client ?? new Anthropic();
+  const client = deps.client ?? new Anthropic(clientOptions);
   const system = systemPrompt(knowledge.text);
   const user = userMessage(input);
   const sources = [user, knowledge.text];

@@ -17,11 +17,11 @@ describe("fingerprint", () => {
     expect(fingerprint(b, "v1")).toBe(fingerprint(a, "v1"));
   });
 
-  it("changes when a holding is added, a weight crosses a bucket, or knowledge changes", () => {
+  it("changes when a holding is added or knowledge changes, not on weights", () => {
     const a = input();
     const fp = fingerprint(a, "v1");
     expect(fingerprint({ ...a, holdings: [...a.holdings, { symbol: "IBIT", assetClass: "currencies", subClass: null, side: "long", pct: 0.03 }] }, "v1")).not.toBe(fp);
-    expect(fingerprint(withPct(a, "GLD", 0.3), "v1")).not.toBe(fp);
+    expect(fingerprint(withPct(a, "GLD", 0.3), "v1")).toBe(fp);
     expect(fingerprint(a, "v2")).not.toBe(fp);
   });
 });

@@ -5,7 +5,7 @@ import { after } from "next/server";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 import { GENERATION_TIMEOUT_MS, isInsightsConfigured } from "./config";
-import { fingerprint } from "./fingerprint";
+import { fingerprint, needsRebuild, weightsOf } from "./fingerprint";
 import { generateInsight } from "./generate";
 import type { GuardrailGap } from "./guardrails";
 import { loadKnowledge } from "./knowledge";
@@ -71,7 +71,13 @@ export async function runGeneration(userId: string, scope: string, input: Insigh
     const knowledge = await deps.knowledge();
     const res = await deps.generate(input, { knowledge });
     if (res.ok) {
-      await deps.saveInsight(db, userId, scope, { fingerprint: fingerprint(input, knowledge.version), knowledgeVersion: knowledge.version, model: res.model, content: res.content });
+      await deps.saveInsight(db, userId, scope, {
+        fingerprint: fingerprint(input, knowledge.version),
+        weights: weightsOf(input),
+        knowledgeVersion: knowledge.version,
+        model: res.model,
+        content: res.content,
+      });
     } else {
       await deps.failInsight(db, userId, scope, res.error);
     }
@@ -97,11 +103,11 @@ export async function loadInsight(db: InsightDb, userId: string, scope: string, 
   if (input.holdings.length === 0) return view("empty");
 
   const [row, knowledge] = await Promise.all([deps.getInsight(db, userId, scope), deps.knowledge()]);
-  const fp = fingerprint(input, knowledge.version);
-  const stale = !row || row.fingerprint !== fp || row.knowledgeVersion !== knowledge.version;
+  const stale = needsRebuild(row, input, knowledge.version);
   const since = (iso: string | null) => (iso ? deps.now().getTime() - new Date(iso).getTime() : Infinity);
   const running = row?.status === "generating" && since(row.startedAt) < GENERATION_TIMEOUT_MS;
-  const backingOff = row?.status === "failed" && since(row.startedAt) < FAILURE_BACKOFF_MS;
+  // A run still marked generating past the timeout was killed by the platform: back off as for a failure.
+  const backingOff = (row?.status === "failed" || (row?.status === "generating" && !running)) && since(row.startedAt) < FAILURE_BACKOFF_MS;
 
   if (stale && !running && !backingOff) deps.schedule(() => runGeneration(userId, scope, input, deps));
 

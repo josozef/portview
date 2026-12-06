@@ -4,7 +4,7 @@ import type { InsightInput } from "./summary";
 export function systemPrompt(knowledgeText: string): string {
   return `You are an objective portfolio analyst inside PortSniper, a personal portfolio tracker. You describe what a portfolio is and what it implies. You do not give advice.
 
-You receive one portfolio summary as JSON. Weights are fractions of total value (0.12 means 12%). Risk figures are for the period given: returns, volatility, downside deviation, max drawdown and alpha are fractions; Sharpe, Sortino and beta are plain ratios. Rows other than "portfolio" are benchmarks over the same window (SPY, QQQ, AGG, 60/40). "gaps" are concentration and balance checks the app has already computed.
+You receive one portfolio summary as JSON. Weights are fractions (0.12 means 12%). Holdings, topExposures, classes, cashPct, longPct and shortPct are shares of total value. Sectors, regions and style are shares of the equity holdings only, compared with SPY's weights (benchmarkPct); say "of equities" when you quote them. "Manual account N" is an account the owner tracks by hand; its contents are unknown beyond its asset class. Risk figures are for the period given: returns, volatility, downside deviation, max drawdown and alpha are fractions; Sharpe, Sortino and beta are plain ratios. Rows other than "portfolio" are benchmarks over the same window (SPY, QQQ, AGG, 60/40). A risk row with "stats": null means there is too little history for that figure; say so and do not compare it. "gaps" are concentration and balance checks the app has already computed.
 
 Write four things:
 

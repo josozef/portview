@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 vi.mock("server-only", () => ({}));
 
 import { exposure, lookThrough, perf } from "./fixtures";
-import { fingerprint } from "./fingerprint";
+import { fingerprint, weightsOf } from "./fingerprint";
 import { loadInsight, runGeneration, type RefreshDeps } from "./refresh";
 import type { InsightContent } from "./schema";
 import type { InsightDb, StoredInsight } from "./store";
@@ -36,6 +36,7 @@ function deps(stored: Record<string, StoredInsight | null>, over: Partial<Refres
 const ready = (fp: string | null, p: Partial<StoredInsight> = {}): StoredInsight => ({
   status: "ready",
   fingerprint: fp,
+  weights: weightsOf(input),
   knowledgeVersion: "v1",
   model: "claude-opus-5-5",
   content,
@@ -71,6 +72,11 @@ describe("loadInsight", () => {
     expect(scheduled).toHaveLength(0);
   });
 
+  it("Final#4: treats a run that died mid-generation like a failure, not something to retry at once", () => {
+    const { d, scheduled } = deps({ all: ready("old", { status: "generating", startedAt: "2026-12-06T11:50:00Z" }) });
+    return loadInsight(db, "u", "all", input, d).then(() => expect(scheduled).toHaveLength(0));
+  });
+
   it("is off when not configured or turned off, empty with no holdings", async () => {
     expect((await loadInsight(db, "u", "all", input, deps({}, { configured: () => false }).d)).state).toBe("off");
     expect((await loadInsight(db, "u", "all", input, deps({}, { enabled: async () => false }).d)).state).toBe("off");
@@ -94,7 +100,7 @@ describe("runGeneration", () => {
   it("saves on success and records failure otherwise", async () => {
     const good = deps({});
     await runGeneration("u", "all", input, good.d);
-    expect(good.d.saveInsight).toHaveBeenCalledWith(db, "u", "all", expect.objectContaining({ fingerprint: fingerprint(input, "v1"), knowledgeVersion: "v1", content }));
+    expect(good.d.saveInsight).toHaveBeenCalledWith(db, "u", "all", expect.objectContaining({ fingerprint: fingerprint(input, "v1"), weights: weightsOf(input), knowledgeVersion: "v1", content }));
     const bad = deps({}, { generate: vi.fn(async () => ({ ok: false as const, error: "nope" })) });
     await runGeneration("u", "all", input, bad.d);
     expect(bad.d.failInsight).toHaveBeenCalledWith(db, "u", "all", "nope");

@@ -38,3 +38,13 @@ describe("buildInsightInput", () => {
     expect(input.gaps).toEqual([]);
   });
 });
+
+describe("manual accounts", () => {
+  it("Final#1: never sends a manual account's name", () => {
+    const e = exposure();
+    e.long[0].items.push({ symbol: "Joe Chase 401k 1234", value: 1000.01, manual: true });
+    const input = buildInsightInput({ exposure: e, lookThrough: lookThrough(), perf: perf() });
+    expect(JSON.stringify(input)).not.toContain("Joe Chase");
+    expect(input.holdings.some((h) => h.symbol === "Manual account 1")).toBe(true);
+  });
+});
