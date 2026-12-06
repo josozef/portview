@@ -1,4 +1,5 @@
 // No "server-only" here so scripts can use it; callers pass keys.
+import type { StyleInputs } from "@/lib/lookthrough/style";
 import type { FundHolding, ShownRegion, SizeWeights } from "@/types/database";
 
 /** EODHD writes share classes with a dash: "BRK.B" → "BRK-B.US". */
@@ -126,13 +127,23 @@ export type ParsedStock = {
   country: string | null;
   region: ShownRegion | null;
   marketCap: number | null;
+  style: StyleInputs;
+};
+
+/** A number, or null when EODHD leaves it out (or sends 0 for "not applicable", as with EV/EBITDA for banks). */
+const optNum = (v: unknown, zeroIsMissing = false): number | null => {
+  const n = typeof v === "number" ? v : typeof v === "string" && v.trim() !== "" ? Number(v) : NaN;
+  if (!Number.isFinite(n) || (zeroIsMissing && n === 0)) return null;
+  return n;
 };
 
 export function parseStock(raw: unknown): ParsedStock {
   const root = obj(raw);
   const g = obj(root.General);
   const country = str(g.CountryISO);
-  const cap = num(obj(root.Highlights).MarketCapitalization);
+  const h = obj(root.Highlights);
+  const v = obj(root.Valuation);
+  const cap = num(h.MarketCapitalization);
   return {
     name: str(g.Name),
     sector: str(g.Sector),
@@ -140,5 +151,14 @@ export function parseStock(raw: unknown): ParsedStock {
     country,
     region: regionForCountry(country),
     marketCap: cap > 0 ? cap : null,
+    style: {
+      trailing_pe: optNum(v.TrailingPE, true),
+      forward_pe: optNum(v.ForwardPE, true),
+      price_book: optNum(v.PriceBookMRQ, true),
+      price_sales: optNum(v.PriceSalesTTM, true),
+      dividend_yield: optNum(h.DividendYield),
+      revenue_growth: optNum(h.QuarterlyRevenueGrowthYOY),
+      earnings_growth: optNum(h.QuarterlyEarningsGrowthYOY),
+    },
   };
 }

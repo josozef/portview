@@ -10,7 +10,7 @@ import { buildPerformance, type Performance } from "@/lib/dashboard/performance"
 import type { PricePoint } from "@/lib/market/benchmarks";
 import type { DividendRow, Frequency, YearTotals } from "@/lib/dividends/compute";
 import type { HoldingRow } from "@/lib/holdings/rows";
-import { buildLookThrough, type FundLite, type LookThrough, type ProfileLite } from "@/lib/lookthrough/compute";
+import { buildLookThrough, type FundLite, type LookThrough, type ProfileLite, type StockStyle } from "@/lib/lookthrough/compute";
 import type { Tables } from "@/types/database";
 import { formatCurrency } from "@/lib/utils";
 
@@ -352,6 +352,17 @@ const DEMO_PROFILES: ProfileLite[] = [
   { symbol: "NVDA", name: "NVIDIA Corp.", sector: "Technology", region: "North America", market_cap: 4.2e12 },
 ];
 
+/** Made-up styles for the demo holdings. */
+const DEMO_STYLES: Record<string, StockStyle> = {
+  NVDA: { size: "large", style: "growth" },
+  MSFT: { size: "large", style: "growth" },
+  AMZN: { size: "large", style: "growth" },
+  AAPL: { size: "large", style: "blend" },
+  CVX: { size: "large", style: "value" },
+  PEP: { size: "large", style: "value" },
+  PLD: { size: "mid", style: "blend" },
+};
+
 export const demoLookThrough: LookThrough = buildLookThrough(
   demoHoldingRows
     .filter((r) => ["VTI", "VXUS", "AAPL", "MSFT", "SCHD", "VNQ", "NVDA", "QQQ"].includes(r.symbol))
@@ -359,6 +370,7 @@ export const demoLookThrough: LookThrough = buildLookThrough(
   new Map(DEMO_FUNDS.filter((f) => f.symbol !== "SPY").map((f) => [f.symbol, f])),
   new Map(DEMO_PROFILES.map((p) => [p.symbol, p])),
   DEMO_FUNDS[0],
+  (symbol) => DEMO_STYLES[symbol] ?? { size: null, style: null },
 );
 
 // ---------------------------------------------------------------------------

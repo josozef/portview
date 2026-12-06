@@ -127,6 +127,14 @@ type SecurityProfileRow = {
   country: string | null;
   region: ShownRegion | null;
   market_cap: number | null;
+  /** Style box inputs (EODHD Valuation / Highlights); growth and yield are fractions. */
+  trailing_pe: number | null;
+  forward_pe: number | null;
+  price_book: number | null;
+  price_sales: number | null;
+  dividend_yield: number | null;
+  revenue_growth: number | null;
+  earnings_growth: number | null;
   refreshed_at: string | null;
   last_error: string | null;
 };

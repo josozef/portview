@@ -167,3 +167,34 @@ describe("buildLookThrough sector names", () => {
     expect(lt.sectors[0].vsBenchmark).toBeCloseTo(0.9);
   });
 });
+
+describe("style grid", () => {
+  const styles: Record<string, { size: "large" | "mid" | "small"; style: "value" | "blend" | "growth" }> = {
+    NVDA: { size: "large", style: "growth" },
+    AAPL: { size: "large", style: "blend" },
+  };
+  const styleOf = (s: string) => styles[s] ?? { size: null, style: null };
+
+  it("splits each fund size row by its holdings' styles and adds direct stocks", () => {
+    const lt = buildLookThrough(
+      [
+        { symbol: "QQQ", kind: "etf", value: 10000 },
+        { symbol: "NVDA", kind: "stock", value: 2000 },
+      ],
+      funds,
+      profiles,
+      spy,
+      styleOf,
+    );
+    // QQQ large row 9,000: NVDA 0.09 growth vs AAPL 0.08 blend. Mid row 1,000 has no styled holdings.
+    expect(lt.style!.large.growth).toBeCloseTo((9000 * (9 / 17) + 2000) / 12000, 10);
+    expect(lt.style!.large.blend).toBeCloseTo((9000 * (8 / 17)) / 12000, 10);
+    expect(lt.style!.mid.unclassified).toBeCloseTo(1000 / 12000, 10);
+    expect(lt.style!.small.value).toBe(0);
+  });
+
+  it("is null when nothing has style data", () => {
+    const lt = buildLookThrough([{ symbol: "QQQ", kind: "etf", value: 100 }], funds, profiles, spy);
+    expect(lt.style).toBeNull();
+  });
+});

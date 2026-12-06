@@ -185,7 +185,7 @@ export async function loadDashboard(supabase: Supabase, portfolioId: string | nu
     prices,
     riskFree,
     exposure: buildExposure(inputs, cash, totalValue, lookup),
-    lookThrough: buildLookThrough(equityInputs, ltData.funds, ltData.profiles, ltData.benchmark),
+    lookThrough: buildLookThrough(equityInputs, ltData.funds, ltData.profiles, ltData.benchmark, ltData.styleOf),
     totalValue,
     connectionErrors: (connections.data ?? []).filter((c) => c.status === "error").map((c) => c.last_error ?? "Sync failed"),
     flowsNeedingReview,
