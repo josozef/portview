@@ -91,10 +91,6 @@ export interface SyncStore {
   lastSyncedAt(connectionId: string): Promise<string | null>;
   setConnectionStatus(id: string, status: ConnectionStatus, error: string | null, syncedAt?: string): Promise<void>;
   recordRun(run: SyncRunInput): Promise<void>;
-  /** Manual account whose linked_account_id is this account, if any. */
-  findLinkedManualAccount(accountId: string): Promise<string | null>;
-  /** Futures-sweep flows stored for an account (internal flows not prefixed "mirror:"). */
-  listFuturesSweepFlows(accountId: string): Promise<FlowInput[]>;
 }
 
 export type SyncResult = {

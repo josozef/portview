@@ -15,7 +15,8 @@ export type DailyPoint = {
   flow: number;
   /** Part of `flow` that arrived at end of day (newly tracked accounts); not weighted. */
   lateFlow: number;
-  /** No return for this point (re-baseline from estimated history to live data). */
+  /** No return for this point. The series never sets it now: a re-baseline from estimated history
+   * to live data is a `lateFlow` of that account's jump, so the other accounts' returns still count. */
   skip: boolean;
   estimated: boolean;
   /** A flow with no amount lands here; returns over ranges including it are unreliable. */
@@ -47,7 +48,10 @@ export function buildDailySeries(input: SeriesInput): DailyPoint[] {
     list.push(s);
     snapsByAccount.set(s.accountId, list);
   }
-  for (const list of snapsByAccount.values()) list.sort((a, b) => a.date.localeCompare(b.date));
+  for (const [id, list] of snapsByAccount) {
+    list.sort((a, b) => a.date.localeCompare(b.date));
+    snapsByAccount.set(id, withoutReplacedEstimates(list));
+  }
 
   // Trading days.
   const hasSynced = included.some((a) => !manualIds.has(a.id) && snapsByAccount.has(a.id));
@@ -77,11 +81,12 @@ export function buildDailySeries(input: SeriesInput): DailyPoint[] {
   const cancels = (f: SeriesInput["flows"][number]) => f.kind === "internal" && (internalGroups.get(pairKey(f.externalTxnId))?.size ?? 0) >= 2;
 
   const points: DailyPoint[] = [];
+  const prevAccountValue = new Map<string, number>();
   let prevDate: string | null = null;
   for (const date of dates) {
     let value = 0;
     let lateFlow = 0;
-    let skip = false;
+    const skip = false;
     let estimated = false;
 
     for (const account of included) {
@@ -99,7 +104,14 @@ export function buildDailySeries(input: SeriesInput): DailyPoint[] {
       }
       value += accountValue;
       if (latest.isEstimated) estimated = true;
-      if (latest.date === date && latest.isRebaseline) skip = true;
+      // Estimated history to live data: the jump between them is the estimate's error, not a
+      // return, so it counts as an end-of-day adjustment for this account alone. After an
+      // entered value the jump is a real return (the estimates were dropped).
+      const before = prevAccountValue.get(account.id);
+      if (latest.date === date && latest.isRebaseline && before !== undefined && list[list.indexOf(latest) - 1]?.isEstimated) {
+        lateFlow += accountValue - before;
+      }
+      prevAccountValue.set(account.id, accountValue);
       // An account first tracked after the base counts as money arriving at end of day.
       const first = firstSnapDate.get(account.id)!;
       if (prevDate !== null && first > prevDate && first <= date) lateFlow += accountValue;
@@ -124,4 +136,17 @@ export function buildDailySeries(input: SeriesInput): DailyPoint[] {
     prevDate = date;
   }
   return points;
+}
+
+/**
+ * Estimated history (the broker's reconstruction before the first real value) is only a
+ * fallback: once the user has entered a real value dated inside it, every estimate for
+ * that account is dropped, since one wrong estimate mixed with real values makes up a return.
+ */
+function withoutReplacedEstimates(list: Snap[]): Snap[] {
+  const estimates = list.filter((s) => s.isEstimated);
+  if (!estimates.length) return list;
+  const lastEstimate = estimates[estimates.length - 1].date;
+  const entered = list.some((s) => !s.isEstimated && s.date < lastEstimate);
+  return entered ? list.filter((s) => !s.isEstimated) : list;
 }

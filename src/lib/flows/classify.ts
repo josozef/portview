@@ -1,7 +1,7 @@
 import type { ProviderTransaction } from "@/lib/providers/types";
 import type { FlowKind, FlowStatus } from "@/types/database";
 
-export type ClassifiedFlow = { kind: FlowKind; amount: number | null; status: FlowStatus; isFuturesSweep: boolean };
+export type ClassifiedFlow = { kind: FlowKind; amount: number | null; status: FlowStatus };
 export type PriceLookup = (symbol: string, date: string) => number | null;
 
 // Spec §6.3. Transactions are only read to find money moving in or out.
@@ -32,21 +32,15 @@ function looksLikeSecurity(t: ProviderTransaction): boolean {
   return desc !== "" && !CASH_WORDS.some((w) => desc.includes(w));
 }
 
-const flow = (kind: FlowKind, amount: number | null, status: FlowStatus, isFuturesSweep = false): ClassifiedFlow => ({
-  kind,
-  amount,
-  status,
-  isFuturesSweep,
-});
+const flow = (kind: FlowKind, amount: number | null, status: FlowStatus): ClassifiedFlow => ({ kind, amount, status });
 
 export function classifyTransaction(t: ProviderTransaction, priceLookup: PriceLookup): ClassifiedFlow | null {
   const type = t.type.toUpperCase();
   const abs = t.amount === null ? null : Math.abs(t.amount);
 
-  if (type.startsWith("SWEEP")) {
-    if (!/futures/i.test(t.description ?? "") || abs === null) return null;
-    return flow("internal", type === "SWEEP_OUT" ? -abs : abs, "auto", true);
-  }
+  // Sweeps (to/from futures, bank, money market) move cash between parts of the same
+  // account: never money in or out. The account's balance is what counts.
+  if (type.startsWith("SWEEP")) return null;
 
   if (INFLOW_TYPES[type]) return flow(INFLOW_TYPES[type], abs, looksLikeSecurity(t) || abs === null ? "needs_review" : "auto");
   if (OUTFLOW_TYPES[type]) return flow(OUTFLOW_TYPES[type], abs === null ? null : -abs, looksLikeSecurity(t) || abs === null ? "needs_review" : "auto");

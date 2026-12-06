@@ -1,5 +1,5 @@
 import { BENCHMARKS, benchmarkReturn, type Benchmark, type PricePoint } from "@/lib/market/benchmarks";
-import { linkReturns } from "@/lib/performance/returns";
+import { dailyReturn, linkReturns } from "@/lib/performance/returns";
 import { benchmarkDailyReturns, dailyRiskFree, tradingDaysBetween, portfolioDailyReturns, riskStats, type RiskStats } from "@/lib/performance/risk";
 import type { DailyPoint } from "@/lib/performance/series";
 
@@ -40,7 +40,15 @@ export function parseBenchmark(raw: string | undefined): Benchmark {
   return BENCHMARKS.find((b) => b.id === raw) ?? BENCHMARKS[0];
 }
 
-export type ChartRow = { date: string; value: number; bench: number | null; estimated: boolean };
+/** Benchmarks drawn on the return chart, in legend order. */
+export const CHART_BENCHMARKS = ["SPY", "QQQ", "60/40"];
+
+/**
+ * One point of the return chart: cumulative returns since the period start. The portfolio's is
+ * time-weighted (the hero number); benchmarks are their own price return, with no deposits or
+ * withdrawals. `value` is the portfolio's dollar value, for the tooltip.
+ */
+export type ChartRow = { date: string; value: number; portfolio: number; benches: Record<string, number | null>; estimated: boolean };
 export type RiskRow = { id: string; label: string; stats: RiskStats | null };
 
 export type Performance = {
@@ -63,20 +71,27 @@ export type Performance = {
 const DAY_MS = 86_400_000;
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(b) - Date.parse(a)) / DAY_MS);
 
-/**
- * The benchmark line for the value chart: the portfolio's starting value grown at the benchmark's
- * return, with the portfolio's deposits and withdrawals (and any rebaseline jump) added on the same
- * days. Null throughout when the benchmark has no prices for the period.
- */
-function benchLine(slice: DailyPoint[], returns: Map<string, number>): (number | null)[] {
-  if (!returns.size) return slice.map(() => null);
-  const out: number[] = [slice[0].value];
-  for (let i = 1; i < slice.length; i++) {
-    const p = slice[i];
-    const prev = out[i - 1];
-    out.push(p.skip ? prev + (p.value - slice[i - 1].value) : prev * (1 + (returns.get(p.date) ?? 0)) + p.flow);
-  }
-  return out;
+/** Cumulative time-weighted return at each point (0 at the first). */
+function cumulativeReturns(slice: DailyPoint[]): number[] {
+  let growth = 1;
+  return slice.map((p, i) => {
+    if (i > 0 && !p.skip) {
+      const r = dailyReturn(slice[i - 1].value, p.value, p.flow, p.lateFlow);
+      if (r !== null) growth *= 1 + r;
+    }
+    return growth - 1;
+  });
+}
+
+/** A benchmark's cumulative price return at each date; null throughout when it has no prices. */
+function cumulativeBench(dates: string[], returns: { date: string; r: number }[]): (number | null)[] {
+  if (!returns.length) return dates.map(() => null);
+  const byDate = new Map(returns.map((x) => [x.date, x.r]));
+  let growth = 1;
+  return dates.map((d, i) => {
+    if (i > 0) growth *= 1 + (byDate.get(d) ?? 0);
+    return growth - 1;
+  });
 }
 
 export function buildPerformance(args: {
@@ -110,7 +125,7 @@ export function buildPerformance(args: {
     estimated: false,
     incomplete: false,
     benchmarks: BENCHMARKS.map((b) => ({ id: b.id, label: b.label, return: null })),
-    chart: slice.map((p) => ({ date: p.date, value: p.value, bench: null, estimated: p.estimated })),
+    chart: slice.map((p) => ({ date: p.date, value: p.value, portfolio: 0, benches: {}, estimated: p.estimated })),
     risk: [{ id: "portfolio", label: "Portfolio", stats: null }, ...BENCHMARKS.map((b) => ({ id: b.id, label: b.label, stats: null }))],
     riskFreeAvg: null,
   };
@@ -129,8 +144,8 @@ export function buildPerformance(args: {
     .map((d, i) => daysBetween(dates[i], d))
     .sort((a, b) => a - b);
   const sparse = gaps.length > 0 && gaps[Math.floor(gaps.length / 2)] > 4;
-  const selected = new Map((benchReturns.get(benchmark.id) ?? []).map((x) => [x.date, x.r]));
-  const line = benchLine(slice, selected);
+  const cumulative = cumulativeReturns(slice);
+  const benchLines = CHART_BENCHMARKS.map((id) => [id, cumulativeBench(dates, benchReturns.get(id) ?? [])] as const);
   const returnDays = dates.slice(1);
 
   return {
@@ -142,7 +157,13 @@ export function buildPerformance(args: {
     estimated: linked.estimated,
     incomplete: linked.incomplete,
     benchmarks: BENCHMARKS.map((b) => ({ id: b.id, label: b.label, return: benchmarkReturn(b, args.prices, start, end) })),
-    chart: slice.map((p, i) => ({ date: p.date, value: p.value, bench: line[i], estimated: p.estimated })),
+    chart: slice.map((p, i) => ({
+      date: p.date,
+      value: p.value,
+      portfolio: cumulative[i],
+      benches: Object.fromEntries(benchLines.map(([id, line]) => [id, line[i]])),
+      estimated: p.estimated,
+    })),
     risk: [
       { id: "portfolio", label: "Portfolio", stats: riskStats(portfolioDailyReturns(slice), rf, days, spy, { sparse }) },
       ...BENCHMARKS.map((b) => {

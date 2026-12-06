@@ -11,6 +11,7 @@ import { ConnectionForm } from "@/components/settings/connection-form";
 import { ManualAccountForm } from "@/components/settings/manual-account-form";
 import { ManualPositionsEditor } from "@/components/settings/manual-positions-editor";
 import { PortfoliosEditor } from "@/components/settings/portfolios-editor";
+import { StatementImport } from "@/components/settings/statement-import";
 import { UpdateValueForm } from "@/components/settings/update-value-form";
 import { SetupNotice } from "@/components/setup-notice";
 import { Badge } from "@/components/ui/badge";
@@ -52,15 +53,22 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Search>
   }));
   const manual = (accounts ?? []).filter((a) => a.source === "manual");
   const manualIds = manual.map((a) => a.id);
-  const [manualLatest, { data: manualPositions }] = await Promise.all([
+  const syncedIds = (accounts ?? []).filter((a) => a.source !== "manual").map((a) => a.id);
+  const [manualLatest, { data: manualPositions }, firstSyncs] = await Promise.all([
     loadLatestSnapshots(supabase, manualIds),
     manualIds.length ? supabase.from("positions").select("*").in("account_id", manualIds).order("symbol") : Promise.resolve({ data: [] }),
+    Promise.all(
+      syncedIds.map(async (id) => {
+        const { data } = await supabase.from("account_snapshots").select("as_of_date").eq("account_id", id).eq("source", "sync").order("as_of_date").limit(1);
+        return [id, data?.[0]?.as_of_date ?? null] as const;
+      }),
+    ),
   ]);
+  const firstSyncOf = new Map(firstSyncs);
+  const importAccounts = (accounts ?? []).map((a) => ({ id: a.id, name: a.display_name, source: a.source, firstSyncDate: firstSyncOf.get(a.id) ?? null }));
   const classRows = await loadSymbolClassRows(supabase, (accounts ?? []).filter((a) => a.source !== "manual").map((a) => a.id));
   await requestTime(); // request time, not prerender: the date below must be today's
   const defaultDate = marketDate(new Date());
-  const brokerageAccounts = (accounts ?? []).filter((a) => a.source === "snaptrade").map((a) => ({ id: a.id, display_name: a.display_name }));
-  const nameOf = new Map((accounts ?? []).map((a) => [a.id, a.display_name]));
 
   return (
     <>
@@ -139,6 +147,20 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Search>
 
       <Card className="mt-6">
         <CardHeader>
+          <CardTitle>Backfill from statements</CardTitle>
+          <CardDescription>
+            Drop in monthly statement PDFs to build real value history from each statement&apos;s ending value, with no transactions
+            counted. The files are read in your browser and never uploaded. For linked accounts, values before the first sync replace the
+            broker&apos;s estimated history.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <StatementImport accounts={importAccounts} />
+        </CardContent>
+      </Card>
+
+      <Card className="mt-6">
+        <CardHeader>
           <CardTitle>Manual accounts</CardTitle>
           <CardDescription>Accounts you update by hand, such as the Schwab futures account.</CardDescription>
         </CardHeader>
@@ -151,7 +173,6 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Search>
                   <h3 className="font-medium">{a.display_name}</h3>
                   <p className="text-muted-foreground text-sm tabular-nums">
                     {latest ? `${formatCurrency(Number(latest.total_value))} as of ${latest.as_of_date}` : "No value yet"}
-                    {a.linked_account_id && ` · mirrors sweeps from ${nameOf.get(a.linked_account_id) ?? "a linked account"}`}
                   </p>
                 </div>
                 <UpdateValueForm accountId={a.id} defaultDate={defaultDate} />
@@ -171,7 +192,7 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Search>
               </section>
             );
           })}
-          <ManualAccountForm brokerageAccounts={brokerageAccounts} portfolios={portfolioOptions} />
+          <ManualAccountForm portfolios={portfolioOptions} />
         </CardContent>
       </Card>
 

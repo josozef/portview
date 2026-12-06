@@ -9,11 +9,9 @@ import { ValueChart } from "@/components/dashboard/value-chart";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { ExposureSummary } from "@/lib/allocation/exposure";
 import type { DashboardReturns } from "@/lib/dashboard/compute";
-import type { Performance } from "@/lib/dashboard/performance";
+import { CHART_BENCHMARKS, type Performance } from "@/lib/dashboard/performance";
 import type { LookThrough } from "@/lib/lookthrough/compute";
 import { cn, formatCurrency, formatPercent } from "@/lib/utils";
-
-import { benchShort } from "./perf-format";
 
 const asOf = (d: string) =>
   new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
@@ -58,7 +56,7 @@ export function DashboardBody({
             </div>
           </CardHeader>
           <CardContent>
-            <ValueChart points={perf.chart} benchLabel={benchShort(perf.benchmark.id)} />
+            <ValueChart points={perf.chart} benchmarks={CHART_BENCHMARKS} />
           </CardContent>
         </Card>
       </div>

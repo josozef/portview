@@ -171,38 +171,6 @@ export function createSupabaseSyncStore(db: AdminClient): SyncStore {
       );
     },
 
-    async findLinkedManualAccount(accountId) {
-      // Same owner only (also enforced by the composite foreign key).
-      const owner = check(await db.from("accounts").select("user_id").eq("id", accountId).maybeSingle());
-      if (!owner) return null;
-      const rows = check(
-        await db
-          .from("accounts")
-          .select("id")
-          .eq("linked_account_id", accountId)
-          .eq("user_id", owner.user_id)
-          .eq("source", "manual")
-          .is("archived_at", null)
-          .order("created_at")
-          .limit(1),
-      );
-      return rows?.[0]?.id ?? null;
-    },
 
-    async listFuturesSweepFlows(accountId) {
-      const rows = check(
-        await db.from("cash_flows").select("*").eq("account_id", accountId).eq("kind", "internal").not("external_txn_id", "like", "mirror:%"),
-      );
-      return (rows ?? []).map((r) => ({
-        accountId: r.account_id,
-        flowDate: r.flow_date,
-        amount: r.amount === null ? null : Number(r.amount),
-        kind: r.kind,
-        status: r.status,
-        externalTxnId: r.external_txn_id,
-        description: r.description,
-        raw: r.raw,
-      }));
-    },
   };
 }

@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { PortfolioProvider, ProviderAccount, ProviderPosition, ProviderTransaction, ValuePoint } from "@/lib/providers/types";
 
 import { FakeStore } from "./fake-store";
-import { mirrorFuturesSweeps, syncAll, syncConnection, toDividendInput } from "./sync";
+import { syncAll, syncConnection, toDividendInput } from "./sync";
 
 const NOW = new Date("2026-12-01T10:30:00Z"); // market date 2026-11-30
 const conn = { id: "c1", userId: "u1" };
@@ -61,6 +61,10 @@ const sweep: ProviderTransaction = {
   externalId: "t-sweep", date: "2026-11-27", type: "SWEEP_OUT", description: "Sweep to Futures",
   amount: -3000, units: null, price: null, symbol: null, instrumentKind: "cash", raw: {},
 };
+const deposit: ProviderTransaction = {
+  externalId: "t-deposit", date: "2026-11-27", type: "DEPOSIT", description: "ACH DEPOSIT",
+  amount: -3000, units: null, price: null, symbol: null, instrumentKind: "cash", raw: {},
+};
 
 describe("syncConnection", () => {
   it("snapshot uses net value and excludes cash equivalents from the sanity sum", async () => {
@@ -90,7 +94,7 @@ describe("syncConnection", () => {
 
   it("resync is idempotent", async () => {
     const store = new FakeStore();
-    const provider = fakeProvider({ transactions: [sweep] });
+    const provider = fakeProvider({ transactions: [deposit] });
     await syncConnection({ store, provider, connection: conn, now: NOW, backfill: false });
     await syncConnection({ store, provider, connection: conn, now: NOW, backfill: false });
     expect(store.snapshotsFor("acct-e1")).toHaveLength(1);
@@ -100,7 +104,7 @@ describe("syncConnection", () => {
 
   it("keeps a reviewed flow's status on re-sync", async () => {
     const store = new FakeStore();
-    const provider = fakeProvider({ transactions: [sweep] });
+    const provider = fakeProvider({ transactions: [deposit] });
     await syncConnection({ store, provider, connection: conn, now: NOW, backfill: false });
     const key = [...store.flows.keys()][0];
     store.flows.set(key, { ...store.flows.get(key)!, status: "ignored" });
@@ -192,22 +196,10 @@ describe("syncConnection", () => {
     expect(store.snapshotsFor("acct-e1").at(-1)!.isRebaseline).toBe(false);
   });
 
-  it("futures sweep is mirrored onto linked manual account", async () => {
-    const store = new FakeStore();
-    store.addManualAccount("futures-1", "acct-e1");
-    await store.upsertAccount({ userId: "u1", connectionId: "c1", externalId: "e1", institution: null, displayName: "B", accountType: "brokerage" });
-    await syncConnection({ store, provider: fakeProvider({ transactions: [sweep] }), connection: conn, now: NOW, backfill: false });
-    const flows = [...store.flows.values()];
-    expect(flows).toContainEqual(expect.objectContaining({ accountId: "acct-e1", kind: "internal", amount: -3000, externalTxnId: "t-sweep" }));
-    expect(flows).toContainEqual(expect.objectContaining({ accountId: "futures-1", kind: "internal", amount: 3000, externalTxnId: "mirror:t-sweep" }));
-  });
-
-  it("mirrorFuturesSweeps copies existing sweeps to a newly linked account", async () => {
+  it("a futures sweep is not stored as a flow", async () => {
     const store = new FakeStore();
     await syncConnection({ store, provider: fakeProvider({ transactions: [sweep] }), connection: conn, now: NOW, backfill: false });
-    store.addManualAccount("futures-1", "acct-e1");
-    await mirrorFuturesSweeps(store, "acct-e1");
-    expect(store.flows.get("futures-1|mirror:t-sweep")).toMatchObject({ amount: 3000 });
+    expect(store.flows.size).toBe(0);
   });
 });
 
