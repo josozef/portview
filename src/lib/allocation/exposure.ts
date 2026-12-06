@@ -9,6 +9,8 @@ export type ExposureInput = {
   description: string | null;
   underlying_symbol: string | null;
   option_type: "call" | "put" | null;
+  /** Options: expiry date (YYYY-MM-DD). */
+  expiration_date?: string | null;
   market_value: number | null;
   /** Signed quantity; negative means the position is held short (sold). */
   units?: number | null;
@@ -30,6 +32,8 @@ export type InstrumentFacts = {
   inverse: boolean;
   /** The security's own name (funds), as the broker reports it. */
   name: string | null;
+  /** Options: expiry date (YYYY-MM-DD). */
+  expiresOn: string | null;
 };
 
 export type ExposureItem = { symbol: string; value: number; manual?: boolean; facts?: InstrumentFacts };
@@ -83,6 +87,7 @@ export function factsOf(p: ExposureInput, c: Classified): InstrumentFacts {
     underlying: derived,
     inverse: c.direction === -1,
     name: isFund && p.description?.trim() ? p.description.trim() : null,
+    expiresOn: p.kind === "option" ? (p.expiration_date ?? null) : null,
   };
 }
 

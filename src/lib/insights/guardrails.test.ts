@@ -19,6 +19,9 @@ function base(p: Partial<Omit<InsightInput, "gaps">> = {}): Omit<InsightInput, "
     style: null,
     risk: [],
     riskFreeAvg: null,
+    recentMoves: [],
+    recentWindowDays: 30,
+    market: [],
     ...p,
   };
 }

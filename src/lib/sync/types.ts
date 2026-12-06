@@ -49,6 +49,20 @@ export type DividendInput = {
   raw: unknown;
 };
 
+export type TradeInput = {
+  accountId: string;
+  userId: string;
+  tradeDate: string;
+  symbol: string;
+  instrumentKind: string | null;
+  action: "buy" | "sell";
+  units: number;
+  price: number | null;
+  optionType: "call" | "put" | null;
+  underlyingSymbol: string | null;
+  externalTxnId: string;
+};
+
 export type SyncRunInput = {
   connectionId: string;
   startedAt: string;
@@ -82,6 +96,13 @@ export interface SyncStore {
   /** When the account's dividend history was first loaded, or null. */
   dividendsLoadedAt(accountId: string): Promise<string | null>;
   markDividendsLoaded(accountId: string, at: string): Promise<void>;
+  /** Insert trades; an existing (accountId, externalTxnId) is left untouched. */
+  insertTradesIfAbsent(rows: TradeInput[]): Promise<void>;
+  /** Delete the account's trades dated before `before` (the rolling window). */
+  pruneTrades(accountId: string, before: string): Promise<void>;
+  /** When the account's recent trades were first loaded, or null. */
+  tradesLoadedAt(accountId: string): Promise<string | null>;
+  markTradesLoaded(accountId: string, at: string): Promise<void>;
   /** Whether the account has a snapshot from `source` (only dates before `before`, if given). */
   hasSnapshotWithSource(accountId: string, source: SnapshotInput["source"], before?: string): Promise<boolean>;
   /** Earliest as_of_date with a snapshot from `source`, or null. */

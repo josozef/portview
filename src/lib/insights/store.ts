@@ -44,7 +44,8 @@ export async function getInsight(db: InsightDb, userId: string, scope: string): 
     weights: (row.weights as Weights | null) ?? null,
     knowledgeVersion: row.knowledge_version,
     model: row.model,
-    content: (row.content as InsightContent | null) ?? null,
+    // Reads written before `tactical` existed lack it.
+    content: row.content ? { ...(row.content as InsightContent), tactical: (row.content as Partial<InsightContent>).tactical ?? [] } : null,
     generatedAt: row.generated_at,
     startedAt: row.started_at,
   };

@@ -18,7 +18,8 @@ const ok = (philosophy: string) => ({
       text: JSON.stringify({
         headline: "A growth-heavy portfolio.",
         philosophy,
-        scorecard: ["Sharpe 0.8, in line with SPY."],
+        tactical: [],
+  scorecard: ["Sharpe 0.8, in line with SPY."],
         guardrails: input.gaps.map((g) => ({ gapId: g.id, title: g.key, detail: "Above its reference." })),
         allocation: [],
         riskNote: "In line with SPY.",

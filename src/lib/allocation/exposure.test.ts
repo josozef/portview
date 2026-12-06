@@ -127,7 +127,7 @@ describe("instrument facts on items", () => {
   };
   it("a long inverse fund is held long and marked inverse, with its name", () => {
     expect(item([pos("TBF", 1000, { description: "ProShares Short 20+ Year Treasury", units: 50 })]).facts).toEqual({
-      kind: "etf", held: "long", optionType: null, underlying: null, inverse: true, name: "ProShares Short 20+ Year Treasury",
+      kind: "etf", held: "long", optionType: null, underlying: null, inverse: true, name: "ProShares Short 20+ Year Treasury", expiresOn: null,
     });
   });
   it("a bought put is held long; a sold put (negative units) is held short", () => {

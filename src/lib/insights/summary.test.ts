@@ -53,7 +53,7 @@ describe("manual accounts", () => {
 });
 
 describe("instrument facts", () => {
-  const facts = (f: Partial<InstrumentFacts>): InstrumentFacts => ({ kind: "etf", held: "long", optionType: null, underlying: null, inverse: false, name: null, ...f });
+  const facts = (f: Partial<InstrumentFacts>): InstrumentFacts => ({ kind: "etf", held: "long", optionType: null, underlying: null, inverse: false, name: null, expiresOn: null, ...f });
   const read = (items: ExposureItem[], side: "long" | "short", assetClass: ClassKey = "equities") => {
     const slice = { assetClass, subClass: null, value: 0, pct: 0, items };
     const e = exposure({ long: side === "long" ? [slice] : [], short: side === "short" ? [slice] : [] });
@@ -87,5 +87,18 @@ describe("instrument facts", () => {
     expect(hs.find((h) => h.symbol === "SPY")?.gainsIf).toBe("SPY rises");
     const m = hs.find((h) => h.instrument === "manual account");
     expect(m?.gainsIf).toBeUndefined();
+  });
+
+  it("gives options their nearest months to expiry and passes recent moves through", () => {
+    const put = (symbol: string, expiresOn: string) => ({ symbol, value: -1000.01, facts: facts({ kind: "option", optionType: "put", underlying: "KRE", expiresOn }) });
+    const slice = { assetClass: "equities" as const, subClass: null, value: 0, pct: 0, items: [put("A", "2027-06-18"), put("B", "2027-01-15")] };
+    const move = { symbol: "KRE put", action: "opened" as const, side: "bought" as const, when: "this week" as const, sizePct: 0.01, moveSince: 0.05 };
+    const input = buildInsightInput({
+      exposure: exposure({ long: [], short: [slice] }), lookThrough: lookThrough(), perf: perf(),
+      activity: { moves: [move], market: [{ symbol: "SPY", oneMonth: 0.02, threeMonths: 0.05 }], today: "2026-12-06" },
+    });
+    expect(input.holdings[0].monthsToExpiry).toBe(1);
+    expect(input.recentMoves).toEqual([move]);
+    expect(input.market[0].symbol).toBe("SPY");
   });
 });

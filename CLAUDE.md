@@ -9,7 +9,8 @@ Guidance for Claude Code when working in this repository.
 PortSniper (https://portsniper.com; repo still named `portview`) is a personal
 investment portfolio tracker. It keeps **current positions only**, daily account
 value snapshots, and cash flows (deposits, withdrawals, transfers). No trade
-history. Returns are time-weighted from snapshots net of flows. Data comes from
+history, except a rolling 30-day window of buys and sells (`trades`) that the AI
+portfolio read uses to spot recent tactical tilts. Returns are time-weighted from snapshots net of flows. Data comes from
 SnapTrade (each user brings an encrypted personal key) plus manual accounts.
 Design: `docs/superpowers/specs/2026-11-29-portfolio-import-design.md`.
 

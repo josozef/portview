@@ -1,5 +1,5 @@
 // In-memory SyncStore for tests.
-import type { AccountUpsert, DividendInput, FlowInput, PositionInput, SnapshotInput, SyncRunInput, SyncStore } from "./types";
+import type { AccountUpsert, DividendInput, FlowInput, PositionInput, SnapshotInput, SyncRunInput, SyncStore, TradeInput } from "./types";
 import type { ConnectionStatus } from "@/types/database";
 
 export class FakeStore implements SyncStore {
@@ -10,6 +10,8 @@ export class FakeStore implements SyncStore {
   runs: SyncRunInput[] = [];
   dividends = new Map<string, DividendInput>();
   dividendsLoaded = new Map<string, string>();
+  trades = new Map<string, TradeInput>();
+  tradesLoaded = new Map<string, string>();
   connections = new Map<string, { status: ConnectionStatus; error: string | null; lastSyncedAt: string | null }>();
 
   private key(...parts: string[]) {
@@ -43,6 +45,21 @@ export class FakeStore implements SyncStore {
   }
   async dividendsLoadedAt(accountId: string) {
     return this.dividendsLoaded.get(accountId) ?? null;
+  }
+  async insertTradesIfAbsent(rows: TradeInput[]) {
+    for (const t of rows) {
+      const k = `${t.accountId}:${t.externalTxnId}`;
+      if (!this.trades.has(k)) this.trades.set(k, t);
+    }
+  }
+  async pruneTrades(accountId: string, before: string) {
+    for (const [k, t] of this.trades) if (t.accountId === accountId && t.tradeDate < before) this.trades.delete(k);
+  }
+  async tradesLoadedAt(accountId: string) {
+    return this.tradesLoaded.get(accountId) ?? null;
+  }
+  async markTradesLoaded(accountId: string, at: string) {
+    this.tradesLoaded.set(accountId, at);
   }
   async markDividendsLoaded(accountId: string, at: string) {
     this.dividendsLoaded.set(accountId, at);

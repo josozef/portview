@@ -16,6 +16,7 @@ export const demoInsight: InsightView = {
     headline: "A growth-first index portfolio with a tech tilt and a small hedge against inflation.",
     philosophy:
       "This reads like someone who expects steady growth led by technology, but doesn't fully trust paper money: broad stock funds form the core, a few large tech names sit on top, and gold and bitcoin act as insurance against inflation. Compared with a conventional, market-weighted portfolio, it holds far more stocks and very few bonds, so it leans on growth rather than balance.",
+    tactical: ["Added to gold after a strong month for stocks, a modest hedge on top of the growth core."],
     scorecard: ["Moves almost exactly with the S&P 500.", "Better risk-adjusted return than a typical 60/40 mix.", "Below what the top endowments achieve, which use private assets."],
     guardrails: gaps.map((g) => ({ gapId: g.id, title: `${g.key} ${g.direction === "under" ? "underweight" : "overweight"}`, detail: "Well away from a market-weighted mix; worth knowing, not necessarily wrong." })),
     allocation: [

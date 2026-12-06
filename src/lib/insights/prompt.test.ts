@@ -24,4 +24,10 @@ describe("brevity", () => {
     expect(p).toContain("never as a short position");
     expect(p).toContain('Only holdings with held "short" on an option collect premium');
   });
+  it("asks for tactical tilts from recent moves and short-dated options", () => {
+    const p = systemPrompt("K");
+    expect(p).toContain("3. tactical:");
+    expect(p).toContain("recentMoves");
+    expect(p).toContain("Return an empty list when there are no recent moves");
+  });
 });

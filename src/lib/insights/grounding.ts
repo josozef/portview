@@ -30,6 +30,7 @@ export function ungroundedNumbers(content: InsightContent, sources: string[]): s
   const text = [
     content.headline,
     content.philosophy,
+    ...content.tactical,
     ...content.scorecard,
     ...content.guardrails.flatMap((g) => [g.title, g.detail]),
     ...content.allocation.map((a) => a.note),

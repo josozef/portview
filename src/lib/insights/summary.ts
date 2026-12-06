@@ -5,6 +5,7 @@ import type { LookThrough, StyleGrid } from "@/lib/lookthrough/compute";
 import type { RiskStats } from "@/lib/performance/risk";
 import type { SubClass } from "@/types/database";
 
+import { ACTIVITY_DAYS, type MarketMove, type RecentMove } from "./activity";
 import { MARKET_PORTFOLIO } from "./config";
 import { computeGaps, type GuardrailGap } from "./guardrails";
 
@@ -25,6 +26,8 @@ export type InsightHolding = {
   subClass: SubClass | null;
   pct: number;
   gainsIf?: string;
+  /** Options: months until the nearest expiry in the group (0 = this month). Short-dated = near-term view. */
+  monthsToExpiry?: number;
 };
 
 export type InsightRisk = { id: string; label: string; stats: Omit<RiskStats, "annualised"> | null };
@@ -48,12 +51,35 @@ export type InsightInput = {
   style: StyleGrid | null;
   risk: InsightRisk[];
   riskFreeAvg: number | null;
+  /** Buys and sells in the last `recentWindowDays` days, netted per holding (relative sizes only). */
+  recentMoves: RecentMove[];
+  recentWindowDays: number;
+  /** Benchmark moves over the last one and three months: the backdrop for recent moves. */
+  market: MarketMove[];
   gaps: GuardrailGap[];
 };
 
+export type InsightActivity = { moves: RecentMove[]; market: MarketMove[]; today: string };
+
+function monthsUntil(date: string, today: string): number {
+  const [y1, m1, d1] = today.split("-").map(Number);
+  const [y2, m2, d2] = date.split("-").map(Number);
+  return Math.max(0, (y2 - y1) * 12 + (m2 - m1) - (d2 < d1 ? 1 : 0));
+}
+
 const marketWeight = (key: ClassKey): number | null => (key in MARKET_PORTFOLIO ? MARKET_PORTFOLIO[key as keyof typeof MARKET_PORTFOLIO] : null);
 
-export function buildInsightInput({ exposure, lookThrough, perf }: { exposure: ExposureSummary; lookThrough: LookThrough; perf: Performance }): InsightInput {
+export function buildInsightInput({
+  exposure,
+  lookThrough,
+  perf,
+  activity,
+}: {
+  exposure: ExposureSummary;
+  lookThrough: LookThrough;
+  perf: Performance;
+  activity?: InsightActivity;
+}): InsightInput {
   const total = exposure.totalValue;
   const share = (v: number) => (total > 0 ? v / total : 0);
 
@@ -72,6 +98,11 @@ export function buildInsightInput({ exposure, lookThrough, perf }: { exposure: E
         const k = `${side}:${base.symbol}`;
         const h = bySymbol.get(k) ?? { ...base, exposure: side, assetClass: s.assetClass, subClass: s.subClass, pct: 0 };
         h.pct += share(Math.abs(item.value));
+        const expires = item.facts?.expiresOn;
+        if (expires && activity) {
+          const months = monthsUntil(expires, activity.today);
+          h.monthsToExpiry = h.monthsToExpiry === undefined ? months : Math.min(h.monthsToExpiry, months);
+        }
         bySymbol.set(k, h);
       }
     }
@@ -105,6 +136,9 @@ export function buildInsightInput({ exposure, lookThrough, perf }: { exposure: E
     style: lookThrough.style,
     risk: perf.risk.map((r) => ({ id: r.id, label: r.label, stats: r.stats ? omitAnnualised(r.stats) : null })),
     riskFreeAvg: perf.riskFreeAvg,
+    recentMoves: activity?.moves ?? [],
+    recentWindowDays: ACTIVITY_DAYS,
+    market: activity?.market ?? [],
   };
   return { ...base, gaps: computeGaps(base) };
 }

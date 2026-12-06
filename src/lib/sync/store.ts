@@ -2,7 +2,7 @@ import "server-only";
 
 import type { AdminClient } from "@/lib/supabase/admin";
 
-import type { DividendInput, FlowInput, PositionInput, SnapshotInput, SyncStore } from "./types";
+import type { DividendInput, FlowInput, PositionInput, SnapshotInput, SyncStore, TradeInput } from "./types";
 
 function check<T>(res: { data: T; error: { message: string } | null }): T {
   if (res.error) throw new Error(res.error.message);
@@ -39,6 +39,20 @@ const dividendRow = (d: DividendInput) => ({
   external_txn_id: d.externalTxnId,
   description: d.description,
   raw: d.raw,
+});
+
+const tradeRow = (t: TradeInput) => ({
+  account_id: t.accountId,
+  user_id: t.userId,
+  trade_date: t.tradeDate,
+  symbol: t.symbol,
+  instrument_kind: t.instrumentKind,
+  action: t.action,
+  units: t.units,
+  price: t.price,
+  option_type: t.optionType,
+  underlying_symbol: t.underlyingSymbol,
+  external_txn_id: t.externalTxnId,
 });
 
 export const positionRow = (accountId: string, p: PositionInput) => ({
@@ -122,6 +136,24 @@ export function createSupabaseSyncStore(db: AdminClient): SyncStore {
 
     async markDividendsLoaded(accountId, at) {
       check(await db.from("accounts").update({ dividends_loaded_at: at }).eq("id", accountId));
+    },
+
+    async insertTradesIfAbsent(rows) {
+      if (!rows.length) return;
+      check(await db.from("trades").upsert(rows.map(tradeRow), { onConflict: "account_id,external_txn_id", ignoreDuplicates: true }));
+    },
+
+    async pruneTrades(accountId, before) {
+      check(await db.from("trades").delete().eq("account_id", accountId).lt("trade_date", before));
+    },
+
+    async tradesLoadedAt(accountId) {
+      const data = check(await db.from("accounts").select("trades_loaded_at").eq("id", accountId).maybeSingle());
+      return data?.trades_loaded_at ?? null;
+    },
+
+    async markTradesLoaded(accountId, at) {
+      check(await db.from("accounts").update({ trades_loaded_at: at }).eq("id", accountId));
     },
 
     async hasSnapshotWithSource(accountId, source, before) {

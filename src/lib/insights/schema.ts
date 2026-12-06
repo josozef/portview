@@ -5,6 +5,8 @@ export type InsightContent = {
   headline: string;
   /** The worldview the holdings express, compared with MPT and the conventional approach. */
   philosophy: string;
+  /** Near-term (1-3 month) tilts within the longer-term (2-5 year) strategy, from recent moves; may be empty. */
+  tactical: string[];
   /** How the portfolio compares with benchmarks, averages and top performers. */
   scorecard: string[];
   /** One item per supplied gap. */
@@ -22,6 +24,7 @@ const obj = (properties: Record<string, unknown>) => ({ type: "object", properti
 export const INSIGHT_SCHEMA = obj({
   headline: str,
   philosophy: str,
+  tactical: { type: "array", items: str },
   scorecard: { type: "array", items: str },
   guardrails: { type: "array", items: obj({ gapId: str, title: str, detail: str }) },
   allocation: { type: "array", items: obj({ classKey: str, note: str }) },
@@ -38,6 +41,9 @@ export function parseInsightContent(raw: unknown, gaps: GuardrailGap[]): Insight
   const { headline, philosophy, scorecard, guardrails, allocation, riskNote, allocationNote } = raw;
   if (!isStr(headline) || !isStr(philosophy) || !isStr(riskNote) || !isStr(allocationNote)) return null;
   if (!Array.isArray(scorecard) || !scorecard.every(isStr)) return null;
+  // Reads written before tactical existed have none.
+  const tactical = raw.tactical === undefined ? [] : raw.tactical;
+  if (!Array.isArray(tactical) || !tactical.every(isStr)) return null;
   if (!Array.isArray(guardrails) || !guardrails.every((g) => isObj(g) && isStr(g.gapId) && isStr(g.title) && isStr(g.detail))) return null;
   if (!Array.isArray(allocation) || !allocation.every((a) => isObj(a) && isStr(a.classKey) && isStr(a.note))) return null;
   const known = new Set(gaps.map((g) => g.id));
@@ -46,6 +52,7 @@ export function parseInsightContent(raw: unknown, gaps: GuardrailGap[]): Insight
   return {
     headline,
     philosophy,
+    tactical,
     scorecard,
     guardrails: items.map(({ gapId, title, detail }) => ({ gapId, title, detail })),
     allocation: (allocation as InsightContent["allocation"]).map(({ classKey, note }) => ({ classKey, note })),

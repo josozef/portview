@@ -11,7 +11,7 @@ import { buildInsightInput } from "./summary";
 
 const input = buildInsightInput({ exposure: exposure(), lookThrough: lookThrough(), perf: perf() });
 const knowledge = { text: "k", version: "v1" };
-const content: InsightContent = { headline: "h", philosophy: "p", scorecard: [], guardrails: [], allocation: [], riskNote: "r", allocationNote: "a" };
+const content: InsightContent = { headline: "h", philosophy: "p", tactical: [], scorecard: [], guardrails: [], allocation: [], riskNote: "r", allocationNote: "a" };
 const now = new Date("2026-12-06T12:00:00Z");
 const db = {} as InsightDb;
 

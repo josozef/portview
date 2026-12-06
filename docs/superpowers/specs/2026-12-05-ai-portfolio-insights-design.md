@@ -140,6 +140,20 @@ exposure direction, and inverse funds and bought puts have short exposure. Fix:
   macro file avoid his own frameworks (for example Fourth Turning) to keep personal bias out.
 - `PROMPT_VERSION` 3 rewrites stored reads.
 
+## Amendment 2026-12-06: recent tilts
+
+Joe wants the read to separate near-term (1-3 month) tactical tilts from the 2-5 year strategy. He chose
+to store recent trades with a 30-day look-back:
+
+- `trades` table (migration `20261208000000_recent_trades.sql`): buys and sells from SnapTrade
+  transactions, pruned to 30 days by each sync; `accounts.trades_loaded_at` loads the window once.
+- `src/lib/insights/activity.ts` nets trades per holding against today's positions into `recentMoves`
+  (opened, added, trimmed, closed; bought or sold; when; size as a share of total value; move since the
+  trade). No dollar amounts. `market` adds SPY, QQQ and AGG moves over one and three months. Options carry
+  `monthsToExpiry`.
+- New output field `tactical` (at most 2 bullets, may be empty), shown as "Recent tilts" in the card.
+  `PROMPT_VERSION` 4. Futures in the manual account stay invisible.
+
 ## Left to the builder
 
 - Exact mapping of market-portfolio classes to the app's asset classes (e.g. gold and commodities,

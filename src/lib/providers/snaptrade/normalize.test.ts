@@ -52,6 +52,14 @@ describe("toAccountType", () => {
 });
 
 describe("toTransaction", () => {
+  it("reads an option trade's type and underlying", () => {
+    const t = toTransaction({
+      transaction_id: "o1", type: "BUY", date: "2026-11-20T00:00:00Z", units: "2", price: "1.5", amount: "-300",
+      instrument: { kind: "option", symbol: "KRE  270115P00050000", option_type: "PUT", underlying: { symbol: "KRE" } },
+    });
+    expect(t).toMatchObject({ type: "BUY", instrumentKind: "option", optionType: "put", underlyingSymbol: "KRE", units: 2 });
+  });
+
   it("parses amounts, units, date and instrument", () => {
     expect(toTransaction(transactions[1])).toMatchObject({
       externalId: "t-jrnl",
