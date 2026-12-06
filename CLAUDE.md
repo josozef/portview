@@ -52,6 +52,6 @@ npx tsc --noEmit
 - Every new table gets RLS enabled plus policies scoped to `auth.uid()` (through `accounts.user_id`). References between a user's rows use composite `(id, user_id)` foreign keys. Views use `security_invoker = true`.
 - Schema changes go in a new timestamped file in `supabase/migrations/`; update `src/types/database.ts` to match.
 - Create a Supabase client per request on the server; never in module scope.
-- Only `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` may be exposed to the browser. `SUPABASE_SECRET_KEY`, `PORTSNIPER_ENCRYPTION_KEY`, `CRON_SECRET`, `TIINGO_API_KEY`, `FRED_API_KEY` and `EODHD_API_KEY` stay server-only.
+- Only `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` may be exposed to the browser. `SUPABASE_SECRET_KEY`, `PORTSNIPER_ENCRYPTION_KEY`, `CRON_SECRET`, `TIINGO_API_KEY`, `FRED_API_KEY`, `EODHD_API_KEY` and `ANTHROPIC_API_KEY` stay server-only.
 - The app must build and render without Supabase env vars (the proxy and `SetupNotice` check `isSupabaseConfigured`).
 - Use `text-gain` / `text-loss` for positive/negative values and `tabular-nums` for numeric columns.
