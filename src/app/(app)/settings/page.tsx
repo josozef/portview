@@ -17,6 +17,9 @@ import { SetupNotice } from "@/components/setup-notice";
 import { Badge } from "@/components/ui/badge";
 import { SubmitButton } from "@/components/submit-button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { insightsEnabled } from "@/lib/insights/store";
+
+import { AiInsightsToggle } from "./ai-insights-toggle";
 import { choiceValue } from "@/lib/allocation/class-input";
 import { classKeyFor } from "@/lib/allocation/classify";
 import { ytdStart } from "@/lib/dashboard/compute";
@@ -46,6 +49,10 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Search>
     supabase.from("accounts").select("*").is("archived_at", null).order("created_at"),
     loadPortfolios(supabase),
   ]);
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  const aiEnabled = user ? await insightsEnabled(supabase, user.id).catch(() => true) : true;
   const portfolioOptions = portfolios.map((p) => ({ id: p.id, name: p.name }));
   const portfolioRows = portfolios.map((p) => ({
     ...p,
@@ -205,6 +212,19 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Search>
         </CardHeader>
         <CardContent>
           <ClassifySymbols rows={classRows} />
+        </CardContent>
+      </Card>
+
+      <Card className="mt-6">
+        <CardHeader>
+          <CardTitle>AI portfolio read</CardTitle>
+          <CardDescription>
+            An AI model (Claude, by Anthropic) reads a summary of your holdings: symbols, asset classes and percentages. It never sees dollar amounts,
+            account numbers or your name. Anthropic does not train on this data.
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          <AiInsightsToggle enabled={aiEnabled} />
         </CardContent>
       </Card>
     </>
