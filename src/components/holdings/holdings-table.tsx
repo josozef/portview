@@ -1,7 +1,9 @@
 
+import { ClassSelect } from "@/components/holdings/class-select";
 import { groupHeaderRow, stickyHeader, stickyHeaderContainer, stickyTable } from "@/components/holdings/sticky-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { sumOrNull } from "@/lib/holdings/groups";
+import type { RowClass } from "@/lib/holdings/classes";
 import type { HoldingRow } from "@/lib/holdings/rows";
 import { cn, formatCurrency, formatPercent } from "@/lib/utils";
 
@@ -32,9 +34,12 @@ export function Instrument({ row }: { row: HoldingRow }) {
 
 export type GroupHeader<R = HoldingRow> = { key: string; label: string; detail: string | null; rows: R[] };
 
+/** A holding with its asset class and sector, when they were loaded. */
+export type ClassedHoldingRow = HoldingRow & { cls?: RowClass };
+
 const money = (v: number | null) => (v === null ? "—" : formatCurrency(v));
 
-function GroupHeaderRow({ group, showAccount }: { group: GroupHeader; showAccount: boolean }) {
+function GroupHeaderRow({ group, showAccount }: { group: GroupHeader<ClassedHoldingRow>; showAccount: boolean }) {
   const mv = sumOrNull(group.rows.map((r) => r.marketValue));
   const cost = sumOrNull(group.rows.map((r) => r.costBasis));
   const unrealized = sumOrNull(group.rows.map((r) => r.unrealized));
@@ -45,7 +50,7 @@ function GroupHeaderRow({ group, showAccount }: { group: GroupHeader; showAccoun
         {group.label}
         {group.detail && <span className="text-muted-foreground ml-2 text-xs font-normal tabular-nums">{group.detail}</span>}
       </TableCell>
-      <TableCell colSpan={2} />
+      <TableCell colSpan={4} />
       <TableCell className="text-right tabular-nums">{money(mv)}</TableCell>
       <TableCell className="text-right tabular-nums">{money(cost)}</TableCell>
       <TableCell className={cn("text-right tabular-nums", tone(unrealized))}>{money(unrealized)}</TableCell>
@@ -54,13 +59,24 @@ function GroupHeaderRow({ group, showAccount }: { group: GroupHeader; showAccoun
   );
 }
 
-function HoldingRowCells({ r, showAccount }: { r: HoldingRow; showAccount: boolean }) {
+function SectorCell({ cls }: { cls?: RowClass }) {
+  if (!cls?.sector) return <TableCell className="text-muted-foreground">—</TableCell>;
+  return (
+    <TableCell className={cn("max-w-44 truncate", cls.sectorDetail && "text-muted-foreground")} title={cls.sectorDetail ?? undefined}>
+      {cls.sector}
+    </TableCell>
+  );
+}
+
+function HoldingRowCells({ r, showAccount }: { r: ClassedHoldingRow; showAccount: boolean }) {
   return (
     <TableRow>
       <TableCell>
         <Instrument row={r} />
       </TableCell>
       {showAccount && <TableCell className="text-muted-foreground">{r.accountName}</TableCell>}
+      <TableCell className="py-1">{r.cls ? <ClassSelect cls={r.cls} /> : <span className="text-muted-foreground">—</span>}</TableCell>
+      <SectorCell cls={r.cls} />
       <TableCell className={cn("text-right tabular-nums", r.units < 0 && "text-loss")}>{units.format(r.units)}</TableCell>
       <TableCell className="text-right tabular-nums">{money(r.price)}</TableCell>
       <TableCell className="text-right tabular-nums">{money(r.marketValue)}</TableCell>
@@ -79,17 +95,19 @@ export function HoldingsTable({
   showAccount,
   showGroupHeaders,
 }: {
-  groups: GroupHeader[];
+  groups: GroupHeader<ClassedHoldingRow>[];
   showAccount: boolean;
   showGroupHeaders: boolean;
 }) {
-  const columns = showAccount ? 8 : 7;
+  const columns = showAccount ? 10 : 9;
   return (
     <Table className={stickyTable} containerClassName={stickyHeaderContainer}>
       <TableHeader className={stickyHeader}>
         <TableRow>
           <TableHead>Holding</TableHead>
           {showAccount && <TableHead>Account</TableHead>}
+          <TableHead>Class</TableHead>
+          <TableHead>Sector</TableHead>
           <TableHead className="text-right">Units</TableHead>
           <TableHead className="text-right">Price</TableHead>
           <TableHead className="text-right">Market value</TableHead>
