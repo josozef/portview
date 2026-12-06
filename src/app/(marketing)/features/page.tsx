@@ -1,4 +1,4 @@
-import { Check, CalendarClock, FolderTree, KeyRound, PencilLine, Sigma, Sunset } from "lucide-react";
+import { Check, CalendarClock, FileText, FolderTree, KeyRound, PencilLine, Sunset } from "lucide-react";
 import type { Metadata } from "next";
 import type { StaticImageData } from "next/image";
 import Link from "next/link";
@@ -10,39 +10,69 @@ import { cn } from "@/lib/utils";
 export const metadata: Metadata = {
   title: "Features",
   description:
-    "A tour of PortSniper: a dashboard with time-weighted returns and benchmarks, holdings across every account, dividend income, and cash-flow review.",
+    "A tour of PortSniper: time-weighted returns and risk against benchmarks, diversification that looks inside your funds, an AI read of your portfolio, holdings across every account, dividend income, and cash-flow review.",
 };
 
 type Feature = { id: string; eyebrow: string; title: string; body: string; points: string[]; image: StaticImageData; alt: string };
 
 const FEATURES: Feature[] = [
   {
-    id: "dashboard",
-    eyebrow: "Dashboard",
-    title: "Your whole portfolio at a glance",
-    body: "Total value, the day's change and your year-to-date return sit at the top, with a daily value chart and an allocation breakdown below.",
+    id: "performance",
+    eyebrow: "Performance",
+    title: "Your real return, and the risk behind it",
+    body: "Your time-weighted return sits at the top next to the market, with a value chart beside it and a risk table that shows what that return cost you.",
     points: [
-      "Time-weighted returns, net of deposits and withdrawals",
-      "Compared with the S&P 500, Nasdaq-100, US bonds and a 60/40 mix over the same dates",
+      "Time-weighted returns, net of deposits and withdrawals, for YTD, 1Y and since start, plus 3Y and 5Y once your history covers them",
+      "Value chart in dollars, with the S&P 500, Nasdaq-100 and a 60/40 mix on a percent axis over the same dates",
+      "Sharpe, Sortino, standard deviation, max drawdown, beta and alpha, next to the same figures for each benchmark",
       "Switch between all accounts and the portfolios you define",
-      "Allocation across equities, bonds, options and cash, with short options shown as negative",
     ],
     image: screenshots.dashboard,
-    alt: "Dashboard with total value, daily change, YTD return, a value chart, returns against benchmarks and allocation bars",
+    alt: "Dashboard with a YTD return against benchmarks, a value chart with benchmark lines, and a risk table beside a Sharpe ratio chart",
+  },
+  {
+    id: "diversification",
+    eyebrow: "Diversification",
+    title: "See what you really own",
+    body: "Funds hide what's inside them. PortSniper looks through your ETFs and mutual funds to show your true mix of assets, sectors, regions and companies.",
+    points: [
+      "Asset allocation as a treemap; hover over a tile to see the holdings in it",
+      "Long, short, net and gross exposure, with puts and inverse funds counted as short",
+      "Sector exposure with your over- and underweights against the S&P 500",
+      "Equity style box: large, mid and small by value, blend and growth",
+      "Top exposures that add what your funds own to the stocks you hold directly, plus regional exposure",
+    ],
+    image: screenshots.diversification,
+    alt: "Asset allocation treemap, long and short exposure, sector exposure against the S&P 500, an equity style box, top exposures and regional exposure",
+  },
+  {
+    id: "portfolio-read",
+    eyebrow: "AI portfolio read",
+    title: "What your holdings say about you",
+    body: "An AI model reads your holdings and describes, in plain language, the view of the world they express. Then it scores the portfolio against the market, conventional portfolios and top performers.",
+    points: [
+      "A one-line headline, a short philosophy read and a scorecard",
+      "Short notes on the dashboard, and flags where you're far from a market-weighted mix",
+      "Insight, not advice: no buy or sell calls and no forecasts",
+      "The model sees symbols, asset classes and percentages, never dollar amounts, account numbers or your name. You can turn it off in Settings",
+    ],
+    image: screenshots.insights,
+    alt: "Portfolio read card with a headline, a philosophy paragraph and a three-line scorecard",
   },
   {
     id: "holdings",
     eyebrow: "Holdings",
     title: "Every position, every account",
-    body: "One table for everything you own, with market value, cost basis, unrealized gain and weight in the portfolio.",
+    body: "One table for everything you own, with asset class, sector, market value, cost basis, unrealized gain and weight in the portfolio.",
     points: [
       "Group by account or portfolio, or see one flat list",
+      "Set an asset class right in the table; anything without one is flagged, never guessed",
       "Options show the underlying, strike, expiration and days to expiry",
       "Short positions and short options are handled, not hidden",
       "Account totals include cash so the numbers add up",
     ],
     image: screenshots.holdings,
-    alt: "Holdings table grouped by account, listing ETFs, stocks and options with market value, cost basis and unrealized gain",
+    alt: "Holdings table grouped by account, listing ETFs, stocks and options with asset class, sector, market value, cost basis and unrealized gain",
   },
   {
     id: "dividends",
@@ -76,7 +106,7 @@ const EXTRAS = [
   { icon: CalendarClock, title: "Nightly snapshots", body: "Values are saved every night, so your history builds itself. Past balances are backfilled where brokers allow." },
   { icon: FolderTree, title: "Portfolios", body: "Group accounts into portfolios such as long-term and active, and track each one separately." },
   { icon: PencilLine, title: "Manual accounts", body: "Track accounts no aggregator reaches, such as futures, by entering positions or a value." },
-  { icon: Sigma, title: "Returns done right", body: "Daily returns are chain-linked so the timing and size of your deposits don't distort performance." },
+  { icon: FileText, title: "Backfill from statements", body: "Drop in monthly statement PDFs to build value history from before you connected. They're read in your browser." },
   { icon: Sunset, title: "End-of-day data", body: "Built on closing prices and broker-reported values. No intraday noise." },
   { icon: KeyRound, title: "Your key, encrypted", body: "Each user brings a personal SnapTrade key. It's encrypted on the server and connections are read-only." },
 ];
@@ -113,7 +143,7 @@ export default function FeaturesPage() {
         <div className="mx-auto max-w-6xl px-4 py-16 text-center md:px-6 md:py-20">
           <h1 className="font-brand text-brand text-4xl font-semibold tracking-tight sm:text-5xl">Features</h1>
           <p className="text-muted-foreground mx-auto mt-4 max-w-2xl text-lg text-balance">
-            A tour of the core screens. Every screenshot uses made-up demo data.
+            A tour of what PortSniper does, from returns and risk to what&apos;s inside your funds. Every screenshot uses made-up demo data.
           </p>
           <nav aria-label="On this page" className="mt-8 flex flex-wrap justify-center gap-2">
             {FEATURES.map((f) => (
