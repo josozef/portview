@@ -49,6 +49,16 @@ export function PortfolioReadCard({ view, portfolio }: { view: InsightView; port
                     {p}
                   </p>
                 ))}
+                {c.tactical.length > 0 && (
+                  <>
+                    <h3 className="mt-2 text-sm font-medium">Recent tilts</h3>
+                    <ul className="flex list-disc flex-col gap-1.5 pl-5 text-sm">
+                      {c.tactical.map((t, i) => (
+                        <li key={i}>{t}</li>
+                      ))}
+                    </ul>
+                  </>
+                )}
               </div>
               <div className="flex flex-col gap-2 lg:col-span-2">
                 <h3 className="text-sm font-medium">Scorecard</h3>

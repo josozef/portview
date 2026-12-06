@@ -87,7 +87,8 @@ export function toAccountType(rawType: string): AccountType {
 }
 
 export function toTransaction(t: RawTransaction): ProviderTransaction {
-  return {
+  const ins = t.instrument;
+  const txn: ProviderTransaction = {
     externalId: t.transaction_id,
     date: (t.date ?? "").slice(0, 10),
     type: t.type ?? "UNKNOWN",
@@ -99,4 +100,10 @@ export function toTransaction(t: RawTransaction): ProviderTransaction {
     instrumentKind: t.instrument?.kind ?? null,
     raw: t,
   };
+  if (ins?.kind === "option") {
+    const type = ins.option_type?.toLowerCase();
+    if (type === "call" || type === "put") txn.optionType = type;
+    if (ins.underlying?.symbol) txn.underlyingSymbol = ins.underlying.symbol;
+  }
+  return txn;
 }

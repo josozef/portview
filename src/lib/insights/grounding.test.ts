@@ -6,6 +6,7 @@ import type { InsightContent } from "./schema";
 const content = (text: string): InsightContent => ({
   headline: "",
   philosophy: text,
+  tactical: [],
   scorecard: [],
   guardrails: [],
   allocation: [],
@@ -25,5 +26,8 @@ describe("ungroundedNumbers", () => {
   });
   it("ignores years and small counts", () => {
     expect(ungroundedNumbers(content("Since 1965, 3 managers stand out."), [""])).toEqual([]);
+  });
+  it("checks the tactical bullets too", () => {
+    expect(ungroundedNumbers({ ...content(""), tactical: ["Added energy after a 4.7% drop."] }, [""])).toEqual(["4.7%"]);
   });
 });

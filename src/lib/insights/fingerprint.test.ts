@@ -20,7 +20,7 @@ describe("fingerprint", () => {
   it("changes when a holding is added or knowledge changes, not on weights", () => {
     const a = input();
     const fp = fingerprint(a, "v1");
-    expect(fingerprint({ ...a, holdings: [...a.holdings, { symbol: "IBIT", assetClass: "currencies", subClass: null, side: "long", pct: 0.03 }] }, "v1")).not.toBe(fp);
+    expect(fingerprint({ ...a, holdings: [...a.holdings, { symbol: "IBIT", assetClass: "currencies", subClass: null, instrument: "fund", held: "long", exposure: "long", pct: 0.03 }] }, "v1")).not.toBe(fp);
     expect(fingerprint(withPct(a, "GLD", 0.3), "v1")).toBe(fp);
     expect(fingerprint(a, "v2")).not.toBe(fp);
   });

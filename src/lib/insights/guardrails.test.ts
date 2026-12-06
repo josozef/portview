@@ -7,7 +7,7 @@ import type { InsightInput } from "./summary";
 function base(p: Partial<Omit<InsightInput, "gaps">> = {}): Omit<InsightInput, "gaps"> {
   return {
     period: { start: null, end: null },
-    holdings: [{ symbol: "SPY", assetClass: "equities", subClass: null, side: "long", pct: 0.05 }],
+    holdings: [{ symbol: "SPY", assetClass: "equities", subClass: null, instrument: "fund", held: "long", exposure: "long", pct: 0.05 }],
     topExposures: [],
     classes: [],
     cashPct: 0,
@@ -19,6 +19,9 @@ function base(p: Partial<Omit<InsightInput, "gaps">> = {}): Omit<InsightInput, "
     style: null,
     risk: [],
     riskFreeAvg: null,
+    recentMoves: [],
+    recentWindowDays: 30,
+    market: [],
     ...p,
   };
 }
@@ -38,7 +41,7 @@ describe("computeGaps", () => {
   });
 
   it("does not flag a diversified fund for size alone", () => {
-    expect(computeGaps(base({ holdings: [{ symbol: "VTI", assetClass: "equities", subClass: null, side: "long", pct: 0.4 }] }))).toEqual([]);
+    expect(computeGaps(base({ holdings: [{ symbol: "VTI", assetClass: "equities", subClass: null, instrument: "fund", held: "long", exposure: "long", pct: 0.4 }] }))).toEqual([]);
   });
 
   it("flags a sector above twice its benchmark weight", () => {

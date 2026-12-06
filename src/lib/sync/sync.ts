@@ -2,11 +2,13 @@ import { classifyTransaction } from "@/lib/flows/classify";
 import { addDays, isWeekend, marketDate } from "@/lib/dates";
 import type { PortfolioProvider, ProviderPosition, ProviderTransaction } from "@/lib/providers/types";
 
-import type { DividendInput, FlowInput, PositionInput, SnapshotInput, SyncResult, SyncStore } from "./types";
+import type { DividendInput, FlowInput, PositionInput, SnapshotInput, SyncResult, SyncStore, TradeInput } from "./types";
 
 const OVERLAP_DAYS = 7; // re-read recent transactions to catch late postings
 const SANITY_TOLERANCE = 0.02;
 const DEFAULT_LOOKBACK_DAYS = 730;
+/** Trades are kept for this many days only (Joe chose a 30-day look-back for the AI read). */
+export const TRADE_WINDOW_DAYS = 30;
 
 type Connection = { id: string; userId: string };
 
@@ -35,6 +37,19 @@ export function toDividendInput(t: ProviderTransaction, accountId: string, userI
   return {
     accountId, userId, payDate: t.date, symbol: t.symbol, amount: t.amount,
     externalTxnId: t.externalId, description: t.description, raw: t.raw,
+  };
+}
+
+/** A broker buy or sell as a trade; null for anything else (dividend reinvestments, journals, sweeps). */
+export function toTradeInput(t: ProviderTransaction, accountId: string, userId: string): TradeInput | null {
+  const type = t.type.toUpperCase();
+  const action = type === "BUY" || type.startsWith("BUY_") ? "buy" : type === "SELL" || type.startsWith("SELL_") ? "sell" : null;
+  if (!action || !t.symbol || t.units === null || t.units === 0) return null;
+  if (t.instrumentKind === "cash") return null;
+  return {
+    accountId, userId, tradeDate: t.date, symbol: t.symbol, instrumentKind: t.instrumentKind, action,
+    units: Math.abs(t.units), price: t.price === null ? null : Math.abs(t.price),
+    optionType: t.optionType ?? null, underlyingSymbol: t.underlyingSymbol ?? null, externalTxnId: t.externalId,
   };
 }
 
@@ -109,7 +124,10 @@ export async function syncConnection(args: {
       // Only dividends use the wider window; flows keep their own.
       const dividendsLoaded = await store.dividendsLoadedAt(accountId);
       const fullLookback = addDays(asOfDate, -DEFAULT_LOOKBACK_DAYS);
-      const since = !dividendsLoaded && fullLookback < flowsSince ? fullLookback : flowsSince;
+      const tradesLoaded = await store.tradesLoadedAt(accountId);
+      const tradeWindowStart = addDays(asOfDate, -TRADE_WINDOW_DAYS);
+      let since = !dividendsLoaded && fullLookback < flowsSince ? fullLookback : flowsSince;
+      if (!tradesLoaded && tradeWindowStart < since) since = tradeWindowStart;
       const transactions = await provider.getTransactions(account.externalId, since);
 
       if (historyRows.length) {
@@ -144,6 +162,13 @@ export async function syncConnection(args: {
         .filter((d): d is DividendInput => d !== null);
       if (dividends.length) await store.insertDividendsIfAbsent(dividends);
       if (!dividendsLoaded) await store.markDividendsLoaded(accountId, startedAt);
+      const trades = transactions
+        .filter((t) => t.date >= tradeWindowStart)
+        .map((t) => toTradeInput(t, accountId, connection.userId))
+        .filter((d): d is TradeInput => d !== null);
+      if (trades.length) await store.insertTradesIfAbsent(trades);
+      await store.pruneTrades(accountId, tradeWindowStart);
+      if (!tradesLoaded) await store.markTradesLoaded(accountId, startedAt);
       accountsSynced++;
     }
 

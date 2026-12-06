@@ -38,6 +38,9 @@ export type ProviderTransaction = {
   symbol: string | null;
   /** SnapTrade instrument kind ("cash", "stock", ...), or null when there is no instrument. */
   instrumentKind: string | null;
+  /** Options only: call or put, and the underlying's symbol. */
+  optionType?: "call" | "put";
+  underlyingSymbol?: string;
   raw: unknown;
 };
 

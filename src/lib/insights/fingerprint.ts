@@ -3,11 +3,11 @@ import { createHash } from "node:crypto";
 import { THRESHOLDS } from "./config";
 import type { InsightInput } from "./summary";
 
-/** Weight per `side:symbol`, as stored with an assessment. */
+/** Weight per `exposure:symbol`, as stored with an assessment. */
 export type Weights = Record<string, number>;
 
 export function weightsOf(input: InsightInput): Weights {
-  return Object.fromEntries(input.holdings.map((h) => [`${h.side}:${h.symbol}`, h.pct]));
+  return Object.fromEntries(input.holdings.map((h) => [`${h.exposure}:${h.symbol}`, h.pct]));
 }
 
 /** Identifies the holding set (not weights) plus the knowledge version. */

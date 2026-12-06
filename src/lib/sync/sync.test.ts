@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import type { PortfolioProvider, ProviderAccount, ProviderPosition, ProviderTransaction, ValuePoint } from "@/lib/providers/types";
 
 import { FakeStore } from "./fake-store";
-import { syncAll, syncConnection, toDividendInput } from "./sync";
+import { syncAll, syncConnection, toDividendInput, toTradeInput } from "./sync";
 
 const NOW = new Date("2026-12-01T10:30:00Z"); // market date 2026-11-30
 const conn = { id: "c1", userId: "u1" };
@@ -296,5 +296,53 @@ describe("dividend history", () => {
     const store = priorSync();
     await syncConnection({ store, provider: fakeProvider({ failTransactions: true }), connection: conn, now: NOW, backfill: false });
     expect(await store.dividendsLoadedAt("acct-e1")).toBeNull();
+  });
+});
+
+describe("toTradeInput", () => {
+  const buy = (t: Partial<ProviderTransaction>) => txn({ type: "BUY", units: 10, price: 25.5, amount: -255, ...t });
+  it("keeps a buy with positive units and price", () => {
+    expect(toTradeInput(buy({}), "a1", "u1")).toMatchObject({ action: "buy", symbol: "STOT", units: 10, price: 25.5, optionType: null });
+  });
+  it("records a sell's units as positive", () => {
+    expect(toTradeInput(buy({ type: "SELL", units: -4 }), "a1", "u1")).toMatchObject({ action: "sell", units: 4 });
+  });
+  it("carries an option's type and underlying", () => {
+    const t = buy({ symbol: "KRE  270115P00050000", instrumentKind: "option", optionType: "put", underlyingSymbol: "KRE" });
+    expect(toTradeInput(t, "a1", "u1")).toMatchObject({ optionType: "put", underlyingSymbol: "KRE", instrumentKind: "option" });
+  });
+  it.each([
+    ["a dividend", txn({})],
+    ["a reinvestment", buy({ type: "REI" })],
+    ["a cash sweep", buy({ instrumentKind: "cash", symbol: "USD" })],
+    ["a buy with no units", buy({ units: null })],
+  ])("ignores %s", (_l, t) => expect(toTradeInput(t, "a1", "u1")).toBeNull());
+});
+
+describe("recent trades", () => {
+  const priorSync = () => {
+    const store = new FakeStore();
+    store.connections.set("c1", { status: "active", error: null, lastSyncedAt: "2026-11-28T10:00:00Z" });
+    store.dividendsLoaded.set("acct-e1", "2026-11-01T00:00:00Z");
+    return store;
+  };
+  const trade = (id: string, date: string) => txn({ externalId: id, type: "BUY", date, units: 5, price: 10 });
+
+  it("loads the 30-day window once, keeps only trades inside it, and marks the account loaded", async () => {
+    const store = priorSync();
+    const sinceCalls: string[] = [];
+    const transactions = [trade("old", "2026-10-15"), trade("new", "2026-11-20")];
+    await syncConnection({ store, provider: fakeProvider({ transactions, sinceCalls }), connection: conn, now: NOW, backfill: false });
+    expect(sinceCalls).toEqual(["2026-10-31"]);
+    expect([...store.trades.values()].map((t) => t.externalTxnId)).toEqual(["new"]);
+    expect(await store.tradesLoadedAt("acct-e1")).toBe(NOW.toISOString());
+  });
+
+  it("prunes trades that have aged out of the window", async () => {
+    const store = priorSync();
+    store.tradesLoaded.set("acct-e1", "2026-11-01T00:00:00Z");
+    store.trades.set("acct-e1:aged", { accountId: "acct-e1", userId: "u1", tradeDate: "2026-10-30", symbol: "X", instrumentKind: "stock", action: "buy", units: 1, price: 1, optionType: null, underlyingSymbol: null, externalTxnId: "aged" });
+    await syncConnection({ store, provider: fakeProvider({ transactions: [] }), connection: conn, now: NOW, backfill: false });
+    expect(store.trades.size).toBe(0);
   });
 });

@@ -1,6 +1,7 @@
 import type { DashboardData } from "@/lib/dashboard/load";
 import { availablePeriods, buildPerformance } from "@/lib/dashboard/performance";
 
+import { marketMoves, recentMoves } from "./activity";
 import { buildInsightInput, type InsightInput } from "./summary";
 
 /**
@@ -10,7 +11,12 @@ import { buildInsightInput, type InsightInput } from "./summary";
 export function insightInputFromDashboard(data: DashboardData): InsightInput {
   const period = availablePeriods(data.points, data.today).includes("1y") ? "1y" : "all";
   const perf = buildPerformance({ points: data.points, prices: data.prices, rates: data.riskFree, period, benchmarkId: "SPY", today: data.today });
-  return buildInsightInput({ exposure: data.exposure, lookThrough: data.lookThrough, perf });
+  const activity = {
+    moves: recentMoves({ ...data.activity, totalValue: data.exposure.totalValue, today: data.today }),
+    market: marketMoves(data.prices, data.today),
+    today: data.today,
+  };
+  return buildInsightInput({ exposure: data.exposure, lookThrough: data.lookThrough, perf, activity });
 }
 
 export const insightScope = (portfolioId: string | null) => portfolioId ?? "all";

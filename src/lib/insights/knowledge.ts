@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 /** The shared, user-independent reference files the model reads with every assessment. */
-const FILES = ["conventional-playbook.md", "high-performers.md"];
+const FILES = ["conventional-playbook.md", "high-performers.md", "instrument-mechanics.md", "macro-lenses.md"];
 const DIR = path.join(process.cwd(), "src/lib/insights/knowledge");
 
 export type Knowledge = { text: string; version: string };

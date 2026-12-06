@@ -1,6 +1,6 @@
 import type { PositionKind, SubClass } from "@/types/database";
 
-import { classify, type ClassLookup, type Classified } from "./classify";
+import { classify, classKeyFor, type ClassLookup, type Classified } from "./classify";
 import { CLASS_ORDER, type ClassKey } from "./taxonomy";
 
 export type ExposureInput = {
@@ -9,12 +9,34 @@ export type ExposureInput = {
   description: string | null;
   underlying_symbol: string | null;
   option_type: "call" | "put" | null;
+  /** Options: expiry date (YYYY-MM-DD). */
+  expiration_date?: string | null;
   market_value: number | null;
+  /** Signed quantity; negative means the position is held short (sold). */
+  units?: number | null;
   /** Display name in place of the symbol (manual accounts). */
   label?: string;
   /** Pre-decided class (manual accounts); skips lookup. */
   classified?: Classified;
 };
+
+/** What a position is and how it is held, independent of which way it moves the portfolio. */
+export type InstrumentFacts = {
+  kind: PositionKind;
+  /** How it is owned: "short" means sold (negative units or value), not "bets against". */
+  held: "long" | "short";
+  optionType: "call" | "put" | null;
+  /** An option's underlying or a future's root (as /ROOT); null otherwise. */
+  underlying: string | null;
+  /** An inverse fund: it rises when what it tracks falls. */
+  inverse: boolean;
+  /** The security's own name (funds), as the broker reports it. */
+  name: string | null;
+  /** Options: expiry date (YYYY-MM-DD). */
+  expiresOn: string | null;
+};
+
+export type ExposureItem = { symbol: string; value: number; manual?: boolean; facts?: InstrumentFacts };
 
 export type ExposureSlice = {
   assetClass: ClassKey;
@@ -22,7 +44,7 @@ export type ExposureSlice = {
   value: number;
   pct: number;
   /** `manual` marks a manual account, whose `symbol` is its display name. */
-  items: { symbol: string; value: number; manual?: boolean }[];
+  items: ExposureItem[];
 };
 
 export type ExposureSummary = {
@@ -53,6 +75,21 @@ export function exposureOf(marketValue: number, direction: 1 | -1, optionType: "
 }
 
 const COMMODITY_LINKED = "commodity-linked";
+
+export function factsOf(p: ExposureInput, c: Classified): InstrumentFacts {
+  const held = (p.units ?? 0) < 0 || (p.market_value ?? 0) < 0 ? "short" : "long";
+  const derived = p.kind === "option" || p.kind === "future" ? classKeyFor(p) : null;
+  const isFund = p.kind === "etf" || p.kind === "mutual_fund";
+  return {
+    kind: p.kind,
+    held,
+    optionType: p.kind === "option" ? p.option_type : null,
+    underlying: derived,
+    inverse: c.direction === -1,
+    name: isFund && p.description?.trim() ? p.description.trim() : null,
+    expiresOn: p.kind === "option" ? (p.expiration_date ?? null) : null,
+  };
+}
 
 function sortSlices(slices: ExposureSlice[]): ExposureSlice[] {
   for (const s of slices) s.items.sort((a, b) => Math.abs(b.value) - Math.abs(a.value));
@@ -94,7 +131,7 @@ export function buildExposure(inputs: ExposureInput[], cash: number, totalValue:
     slice.value += value;
     const same = slice.items.find((i) => i.symbol === name);
     if (same) same.value += value;
-    else slice.items.push(p.label ? { symbol: name, value, manual: true } : { symbol: name, value });
+    else slice.items.push(p.label ? { symbol: name, value, manual: true } : { symbol: name, value, facts: factsOf(p, c) });
     side.set(key, slice);
   }
 

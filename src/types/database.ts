@@ -75,6 +75,8 @@ type AccountRow = {
   first_tracked_on: string | null;
   archived_at: string | null;
   dividends_loaded_at: string | null;
+  /** When recent trades were first loaded (migration 20261208000000). */
+  trades_loaded_at: string | null;
   /** Manual accounts: class for the whole account (migration 20261205000000). */
   asset_class: AssetClass | null;
   sub_class: SubClass | null;
@@ -190,6 +192,22 @@ type DividendRow = {
   created_at: string;
 };
 
+type TradeRow = {
+  id: string;
+  account_id: string;
+  user_id: string;
+  trade_date: string;
+  symbol: string;
+  instrument_kind: string | null;
+  action: "buy" | "sell";
+  units: number;
+  price: number | null;
+  option_type: "call" | "put" | null;
+  underlying_symbol: string | null;
+  external_txn_id: string;
+  created_at: string;
+};
+
 type CashFlowRow = {
   id: string;
   account_id: string;
@@ -241,6 +259,7 @@ export type Database = {
       cash_flows: Table<CashFlowRow, "account_id" | "flow_date" | "kind" | "external_txn_id">;
       benchmark_prices: Table<{ symbol: string; price_date: string; adj_close: number }, "symbol" | "price_date" | "adj_close">;
       dividends: Table<DividendRow, "account_id" | "pay_date" | "symbol" | "amount" | "external_txn_id">;
+      trades: Table<TradeRow, "account_id" | "trade_date" | "symbol" | "action" | "units" | "external_txn_id">;
       dividend_events: Table<{ symbol: string; ex_date: string; amount_per_share: number }, "symbol" | "ex_date" | "amount_per_share">;
       dividend_symbols: Table<{ symbol: string; refreshed_at: string | null; last_error: string | null }, "symbol">;
       risk_free_rates: Table<{ rate_date: string; annual_rate: number }, "rate_date" | "annual_rate">;

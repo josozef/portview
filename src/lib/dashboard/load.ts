@@ -13,6 +13,7 @@ import { portfolioTabs, type PortfolioLite } from "@/lib/portfolios/portfolios";
 import { BENCHMARK_SYMBOLS, type PricePoint } from "@/lib/market/benchmarks";
 import { buildDailySeries, type DailyPoint } from "@/lib/performance/series";
 import type { createClient } from "@/lib/supabase/server";
+import { ACTIVITY_DAYS, type ActivityPosition, type ActivityTrade } from "@/lib/insights/activity";
 import type { Tables } from "@/types/database";
 
 import { periodReturns, type DashboardReturns } from "./compute";
@@ -49,6 +50,8 @@ export type DashboardData = {
   flowsNeedingReview: number;
   unpricedFlows: number;
   today: string;
+  /** Last 30 days of buys and sells plus today's positions (synced accounts), for the AI read. */
+  activity: { trades: ActivityTrade[]; positions: ActivityPosition[] };
 };
 
 /** `portfolioId` null means all accounts. */
@@ -61,7 +64,7 @@ export async function loadDashboard(supabase: Supabase, portfolioId: string | nu
   const ids = accounts.map((a) => a.id);
   const includedIds = accounts.filter((a) => a.include_in_totals).map((a) => a.id);
 
-  const [snapshots, flows, positions, latest, connections, flowsNeedingReview] = await Promise.all([
+  const [snapshots, flows, positions, latest, connections, flowsNeedingReview, trades] = await Promise.all([
     ids.length
       ? selectAll<Tables<"account_snapshots">>((from, to) =>
           supabase.from("account_snapshots").select("*").in("account_id", ids).order("as_of_date").order("account_id").range(from, to),
@@ -78,6 +81,11 @@ export async function loadDashboard(supabase: Supabase, portfolioId: string | nu
     loadLatestSnapshots(supabase, ids),
     supabase.from("provider_connections_public").select("status, last_error"),
     countFlowsNeedingReview(supabase),
+    includedIds.length
+      ? selectAll<Tables<"trades">>((from, to) =>
+          supabase.from("trades").select("*").in("account_id", includedIds).gte("trade_date", addDays(today, -ACTIVITY_DAYS)).order("id").range(from, to),
+        )
+      : [],
   ]);
   if (connections.error) throw new Error(connections.error.message);
 
@@ -141,7 +149,9 @@ export async function loadDashboard(supabase: Supabase, portfolioId: string | nu
       description: p.description,
       underlying_symbol: p.underlying_symbol,
       option_type: p.option_type,
+      expiration_date: p.expiration_date,
       market_value: p.market_value === null ? null : Number(p.market_value),
+      units: Number(p.units),
     }));
   let cash = 0;
   for (const a of included) {
@@ -191,5 +201,22 @@ export async function loadDashboard(supabase: Supabase, portfolioId: string | nu
     flowsNeedingReview,
     unpricedFlows: flows.filter((f) => f.amount === null && f.status !== "ignored" && includedSet.has(f.account_id)).length,
     today,
+    activity: {
+      trades: trades
+        .filter((t) => !manualIds.has(t.account_id))
+        .map((t) => ({
+          date: t.trade_date,
+          symbol: t.symbol,
+          instrumentKind: t.instrument_kind,
+          action: t.action,
+          units: Number(t.units),
+          price: t.price === null ? null : Number(t.price),
+          optionType: t.option_type,
+          underlying: t.underlying_symbol,
+        })),
+      positions: positions
+        .filter((p) => !manualIds.has(p.account_id))
+        .map((p) => ({ symbol: p.symbol, units: Number(p.units), price: p.price === null ? null : Number(p.price) })),
+    },
   };
 }
