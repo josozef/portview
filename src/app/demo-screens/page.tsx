@@ -3,7 +3,9 @@ import { notFound } from "next/navigation";
 
 import { BrandWordmark } from "@/components/brand/brand-wordmark";
 import { FlowRow } from "@/components/cash-flows/flow-row";
-import { DashboardBody } from "@/components/dashboard/dashboard-body";
+import { ExposureSection, PerformanceSection } from "@/components/dashboard/dashboard-body";
+import { PortfolioReadCard } from "@/components/dashboard/insights/portfolio-read-card";
+import { SectorExposureCard } from "@/components/dashboard/look-through-cards";
 import { demoInsight } from "@/lib/demo/insight";
 import { DividendSummary } from "@/components/holdings/dividend-summary";
 import { DividendsTable } from "@/components/holdings/dividends-table";
@@ -82,14 +84,17 @@ function DashboardScreen() {
             <UrlSelect label="vs" value="SPY" options={[{ value: "SPY", label: "S&P 500 (SPY)", href: "#" }]} />
           </div>
         </div>
-        <DashboardBody
-          perf={demoPerformance}
-          latest={demoReturns.latest}
-          totalValue={demoTotals.totalValue}
-          exposure={demoExposure}
-          lookThrough={demoLookThrough}
-        />
+        <PerformanceSection perf={demoPerformance} latest={demoReturns.latest} totalValue={demoTotals.totalValue} />
       </div>
+    </Frame>
+  );
+}
+
+function DiversificationScreen() {
+  return (
+    <Frame screen="diversification" active="Dashboard">
+      <PageHeader title="Dashboard" description="Performance, risk and exposure across your accounts." />
+      <ExposureSection exposure={demoExposure} lookThrough={demoLookThrough} totalValue={demoTotals.totalValue} />
     </Frame>
   );
 }
@@ -98,15 +103,33 @@ function InsightsScreen() {
   return (
     <Frame screen="insights" active="Dashboard">
       <PageHeader title="Dashboard" description="Performance, risk and exposure across your accounts." />
-      <DashboardBody
-        perf={demoPerformance}
-        latest={demoReturns.latest}
-        totalValue={demoTotals.totalValue}
-        exposure={demoExposure}
-        lookThrough={demoLookThrough}
-        insight={demoInsight}
-      />
+      <PortfolioReadCard view={demoInsight} portfolio={null} />
     </Frame>
+  );
+}
+
+/** A single card without the app chrome, small enough to read beside text on the landing page. */
+function Panel({ screen, children }: { screen: string; children: React.ReactNode }) {
+  return (
+    <section data-screen={screen} className="bg-background flex w-[760px] flex-col gap-4 border p-6">
+      {children}
+    </section>
+  );
+}
+
+function LookThroughPanel() {
+  return (
+    <Panel screen="look-through-panel">
+      <SectorExposureCard lt={demoLookThrough} />
+    </Panel>
+  );
+}
+
+function InsightPanel() {
+  return (
+    <Panel screen="insight-panel">
+      <PortfolioReadCard view={demoInsight} portfolio={null} />
+    </Panel>
   );
 }
 
@@ -195,7 +218,10 @@ export default function DemoScreensPage() {
   return (
     <main className="bg-muted flex flex-col items-start gap-10 p-10">
       <DashboardScreen />
+      <DiversificationScreen />
       <InsightsScreen />
+      <LookThroughPanel />
+      <InsightPanel />
       <HoldingsScreen />
       <DividendsScreen />
       <CashFlowsScreen />

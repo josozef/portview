@@ -19,7 +19,12 @@ import { CLASS_LABEL, type ClassKey } from "@/lib/allocation/taxonomy";
 import { cn, formatCurrency, formatPercent } from "@/lib/utils";
 
 const asOf = (d: string) =>
-  new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+  new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    timeZone: "UTC",
+  });
 
 /**
  * The dashboard below its controls, in the order of Joe's design: return hero and value chart,
@@ -50,6 +55,18 @@ export function DashboardBody({
     <div className="flex flex-col gap-4">
       {banners}
       {insight && <PortfolioReadCard view={insight} portfolio={insightPortfolio} />}
+      <PerformanceSection perf={perf} latest={latest} totalValue={totalValue} insight={insight} />
+      <ExposureSection exposure={exposure} lookThrough={lookThrough} totalValue={totalValue} insight={insight} />
+    </div>
+  );
+}
+
+type SectionProps = { totalValue: number; insight?: InsightView };
+
+/** Return hero and value chart, then the risk card. Exported for the demo screens. */
+export function PerformanceSection({ perf, latest, totalValue, insight }: SectionProps & { perf: Performance; latest: DashboardReturns["latest"] }) {
+  return (
+    <>
       <div className="grid gap-4 lg:grid-cols-3">
         <ReturnHero perf={perf} />
         <Card className="lg:col-span-2">
@@ -88,43 +105,53 @@ export function DashboardBody({
           )
         }
       />
+    </>
+  );
+}
 
-      <div className="grid items-start gap-4 lg:grid-cols-5">
-        <div className="flex min-w-0 flex-col gap-4 lg:col-span-3">
-          <Card>
-            <CardHeader>
-              <CardTitle>Asset allocation</CardTitle>
-              <CardDescription>
-                What your holdings move with, as a share of total value ({formatCurrency(totalValue)}). Hover over a tile to see its holdings.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="flex flex-col gap-4">
-              <GuardrailChips view={insight} kinds={["class", "holding", "sector"]} />
-              <AllocationTreemap exposure={exposure} />
-              <LongShort exposure={exposure} />
-              <InsightNote view={insight} text={(c) => c.allocationNote} />
-              {insight?.content && insight.content.allocation.length > 0 && (
-                <details className="text-sm">
-                  <summary className="text-muted-foreground cursor-pointer text-xs">Notes by asset class</summary>
-                  <dl className="mt-2 flex flex-col gap-2">
-                    {insight.content.allocation.map((a) => (
-                      <div key={a.classKey}>
-                        <dt className="font-medium">{CLASS_LABEL[a.classKey as ClassKey] ?? a.classKey}</dt>
-                        <dd className="text-muted-foreground">{a.note}</dd>
-                      </div>
-                    ))}
-                  </dl>
-                </details>
-              )}
-            </CardContent>
-          </Card>
-          <SectorExposureCard lt={lookThrough} />
-        </div>
-        <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
-          <EquityStyleCard lt={lookThrough} totalValue={totalValue} />
-          <TopExposuresCard lt={lookThrough} totalValue={totalValue} />
-          <RegionExposureCard lt={lookThrough} />
-        </div>
+/** The exposure views (they ignore the period), in two columns. Exported for the demo screens. */
+export function ExposureSection({
+  exposure,
+  lookThrough,
+  totalValue,
+  insight,
+}: SectionProps & { exposure: ExposureSummary; lookThrough: LookThrough }) {
+  return (
+    <div className="grid items-start gap-4 lg:grid-cols-5">
+      <div className="flex min-w-0 flex-col gap-4 lg:col-span-3">
+        <Card>
+          <CardHeader>
+            <CardTitle>Asset allocation</CardTitle>
+            <CardDescription>
+              What your holdings move with, as a share of total value ({formatCurrency(totalValue)}). Hover over a tile to see its holdings.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="flex flex-col gap-4">
+            <GuardrailChips view={insight} kinds={["class", "holding", "sector"]} />
+            <AllocationTreemap exposure={exposure} />
+            <LongShort exposure={exposure} />
+            <InsightNote view={insight} text={(c) => c.allocationNote} />
+            {insight?.content && insight.content.allocation.length > 0 && (
+              <details className="text-sm">
+                <summary className="text-muted-foreground cursor-pointer text-xs">Notes by asset class</summary>
+                <dl className="mt-2 flex flex-col gap-2">
+                  {insight.content.allocation.map((a) => (
+                    <div key={a.classKey}>
+                      <dt className="font-medium">{CLASS_LABEL[a.classKey as ClassKey] ?? a.classKey}</dt>
+                      <dd className="text-muted-foreground">{a.note}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </details>
+            )}
+          </CardContent>
+        </Card>
+        <SectorExposureCard lt={lookThrough} />
+      </div>
+      <div className="flex min-w-0 flex-col gap-4 lg:col-span-2">
+        <EquityStyleCard lt={lookThrough} totalValue={totalValue} />
+        <TopExposuresCard lt={lookThrough} totalValue={totalValue} />
+        <RegionExposureCard lt={lookThrough} />
       </div>
     </div>
   );

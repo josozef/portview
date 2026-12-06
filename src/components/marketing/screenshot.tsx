@@ -4,14 +4,18 @@ import { cn } from "@/lib/utils";
 
 import cashFlows from "./screenshots/cash-flows.png";
 import dashboard from "./screenshots/dashboard.png";
+import diversification from "./screenshots/diversification.png";
 import dividends from "./screenshots/dividends.png";
 import holdings from "./screenshots/holdings.png";
+import insightPanel from "./screenshots/insight-panel.png";
+import insights from "./screenshots/insights.png";
+import lookThroughPanel from "./screenshots/look-through-panel.png";
 
 /**
  * Screenshots of the real app with made-up data. Regenerate with scripts/capture-screenshots.mjs
  * after changing a screen (the demo data lives in src/lib/demo/data.ts).
  */
-export const screenshots = { dashboard, holdings, dividends, cashFlows } satisfies Record<string, StaticImageData>;
+export const screenshots = { dashboard, diversification, insights, holdings, dividends, cashFlows, lookThroughPanel, insightPanel } satisfies Record<string, StaticImageData>;
 
 /** A screenshot in a simple browser window. `crop` (an aspect ratio) shows only the top of a tall image; `eager` for the one above the fold. */
 export function Screenshot({
