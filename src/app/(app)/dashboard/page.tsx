@@ -76,7 +76,6 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Search> }) {
             connectionErrors={data.connectionErrors}
             flowsNeedingReview={data.flowsNeedingReview}
             unpricedFlows={data.unpricedFlows}
-            estimated={perf.estimated}
           />
         }
       />
