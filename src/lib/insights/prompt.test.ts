@@ -10,3 +10,12 @@ describe("systemPrompt", () => {
     expect(systemPrompt("k")).toMatch(/stats.*null/i);
   });
 });
+
+describe("brevity", () => {
+  it("asks for a headline, short fields and sparing numbers", () => {
+    const p = systemPrompt("k");
+    expect(p).toMatch(/headline: one sentence, at most 20 words/);
+    expect(p).toMatch(/60 to 100 words/);
+    expect(p).toMatch(/at most one number per field/);
+  });
+});

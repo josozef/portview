@@ -28,6 +28,7 @@ function allowedForms(sources: string[]): Set<string> {
 /** Numbers in the model's text that appear in none of the sources (the summary and the knowledge). */
 export function ungroundedNumbers(content: InsightContent, sources: string[]): string[] {
   const text = [
+    content.headline,
     content.philosophy,
     ...content.scorecard,
     ...content.guardrails.flatMap((g) => [g.title, g.detail]),

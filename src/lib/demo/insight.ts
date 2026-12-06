@@ -13,19 +13,16 @@ export const demoInsight: InsightView = {
   model: "claude-opus-5-5",
   gaps,
   content: {
+    headline: "A growth-first index portfolio with a tech tilt and a small hedge against inflation.",
     philosophy:
-      "This reads like a growth-first index investor with a technology tilt and a modest hedge against currency debasement. Broad US and international funds form the core, a few mega-cap technology names sit on top, and gold plus a bitcoin fund act as insurance against inflation and monetary excess.\n\nCompared with the market portfolio, it holds far more equity and far less in bonds, so it leans on growth rather than balance. A conventional advisor would start from a stock and bond split and add commodities sparingly; this portfolio starts from equities and adds diversifiers at the edges.",
-    scorecard: [
-      "Return and volatility track SPY closely over the period, with a similar Sharpe ratio.",
-      "Long-run 60/40 portfolios have delivered Sharpe ratios of about 0.25 to 0.45 [S2].",
-      "Top endowments reached a Sharpe of 0.56 over ten years with heavy alternatives [H4].",
-    ],
-    guardrails: gaps.map((g) => ({ gapId: g.id, title: `${g.key} ${g.direction === "under" ? "underweight" : "overweight"}`, detail: "Well away from the reference weight; worth knowing, not necessarily wrong." })),
+      "This reads like someone who expects steady growth led by technology, but doesn't fully trust paper money: broad stock funds form the core, a few large tech names sit on top, and gold and bitcoin act as insurance against inflation. Compared with a conventional, market-weighted portfolio, it holds far more stocks and very few bonds, so it leans on growth rather than balance.",
+    scorecard: ["Moves almost exactly with the S&P 500.", "Better risk-adjusted return than a typical 60/40 mix.", "Below what the top endowments achieve, which use private assets."],
+    guardrails: gaps.map((g) => ({ gapId: g.id, title: `${g.key} ${g.direction === "under" ? "underweight" : "overweight"}`, detail: "Well away from a market-weighted mix; worth knowing, not necessarily wrong." })),
     allocation: [
       { classKey: "equities", note: "The core, mostly broad US funds with a large-cap technology tilt." },
       { classKey: "commodities", note: "Gold as an inflation and crisis hedge." },
     ],
-    riskNote: "Risk sits close to the S&P 500: similar volatility and drawdown, with beta near 1.",
-    allocationNote: "Equities dominate and bonds are a small slice, well below the market portfolio's weight.",
+    riskNote: "Risk sits close to the S&P 500.",
+    allocationNote: "Stocks dominate; bonds are a small slice.",
   },
 };

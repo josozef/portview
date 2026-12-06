@@ -1,6 +1,8 @@
 import type { GuardrailGap } from "./guardrails";
 
 export type InsightContent = {
+  /** One sentence naming the portfolio's character. */
+  headline: string;
   /** The worldview the holdings express, compared with MPT and the conventional approach. */
   philosophy: string;
   /** How the portfolio compares with benchmarks, averages and top performers. */
@@ -18,6 +20,7 @@ const obj = (properties: Record<string, unknown>) => ({ type: "object", properti
 
 /** JSON schema for `output_config.format`. */
 export const INSIGHT_SCHEMA = obj({
+  headline: str,
   philosophy: str,
   scorecard: { type: "array", items: str },
   guardrails: { type: "array", items: obj({ gapId: str, title: str, detail: str }) },
@@ -32,8 +35,8 @@ const isObj = (v: unknown): v is Record<string, unknown> => typeof v === "object
 /** The model's answer, checked; null when its shape is wrong or it explains a gap we did not supply. */
 export function parseInsightContent(raw: unknown, gaps: GuardrailGap[]): InsightContent | null {
   if (!isObj(raw)) return null;
-  const { philosophy, scorecard, guardrails, allocation, riskNote, allocationNote } = raw;
-  if (!isStr(philosophy) || !isStr(riskNote) || !isStr(allocationNote)) return null;
+  const { headline, philosophy, scorecard, guardrails, allocation, riskNote, allocationNote } = raw;
+  if (!isStr(headline) || !isStr(philosophy) || !isStr(riskNote) || !isStr(allocationNote)) return null;
   if (!Array.isArray(scorecard) || !scorecard.every(isStr)) return null;
   if (!Array.isArray(guardrails) || !guardrails.every((g) => isObj(g) && isStr(g.gapId) && isStr(g.title) && isStr(g.detail))) return null;
   if (!Array.isArray(allocation) || !allocation.every((a) => isObj(a) && isStr(a.classKey) && isStr(a.note))) return null;
@@ -41,6 +44,7 @@ export function parseInsightContent(raw: unknown, gaps: GuardrailGap[]): Insight
   const items = guardrails as InsightContent["guardrails"];
   if (!items.every((g) => known.has(g.gapId))) return null;
   return {
+    headline,
     philosophy,
     scorecard,
     guardrails: items.map(({ gapId, title, detail }) => ({ gapId, title, detail })),

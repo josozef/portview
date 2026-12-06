@@ -4,6 +4,7 @@ import { ungroundedNumbers } from "./grounding";
 import type { InsightContent } from "./schema";
 
 const content = (text: string): InsightContent => ({
+  headline: "",
   philosophy: text,
   scorecard: [],
   guardrails: [],

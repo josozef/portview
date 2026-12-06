@@ -40,6 +40,7 @@ export function PortfolioReadCard({ view, portfolio }: { view: InsightView; port
         {!c && view.state === "failed" && <p className="text-muted-foreground text-sm">The portfolio read couldn&apos;t be written. Try Refresh.</p>}
         {c && (
           <>
+            <p className="text-base font-medium">{c.headline}</p>
             <div className="grid gap-6 lg:grid-cols-5">
               <div className="flex flex-col gap-2 lg:col-span-3">
                 <h3 className="text-sm font-medium">Philosophy</h3>

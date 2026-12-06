@@ -9,6 +9,7 @@ import { fingerprint, needsRebuild, weightsOf } from "./fingerprint";
 import { generateInsight } from "./generate";
 import type { GuardrailGap } from "./guardrails";
 import { loadKnowledge } from "./knowledge";
+import { PROMPT_VERSION } from "./prompt";
 import type { InsightContent } from "./schema";
 import * as store from "./store";
 import type { InsightDb } from "./store";
@@ -45,7 +46,11 @@ export type RefreshDeps = {
 export const defaultDeps: RefreshDeps = {
   configured: isInsightsConfigured,
   enabled: store.insightsEnabled,
-  knowledge: loadKnowledge,
+  // The prompt version rides on the knowledge version, so changing either rewrites stored reads.
+  knowledge: async () => {
+    const k = await loadKnowledge();
+    return { ...k, version: `${k.version}+prompt${PROMPT_VERSION}` };
+  },
   now: () => new Date(),
   schedule: (fn) =>
     after(() =>

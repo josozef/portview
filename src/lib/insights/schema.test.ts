@@ -5,6 +5,7 @@ import { parseInsightContent } from "./schema";
 
 const gaps: GuardrailGap[] = [{ id: "holding:NVDA", kind: "holding", key: "NVDA", pct: 0.12, reference: 0.1, severity: "warn", direction: "over" }];
 const valid = {
+  headline: "A bet on inflation.",
   philosophy: "Reads like a bet on inflation.",
   scorecard: ["Sharpe 0.8 vs SPY 0.8."],
   guardrails: [{ gapId: "holding:NVDA", title: "NVDA is 12%", detail: "Above the 10% rule of thumb." }],
