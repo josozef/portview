@@ -1,7 +1,7 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { LookThrough } from "@/lib/lookthrough/compute";
 import { rampStep } from "@/lib/charts/ramp";
-import { cn, formatCurrency } from "@/lib/utils";
+import { formatCurrency } from "@/lib/utils";
 
 import { Treemap } from "./treemap";
 
@@ -88,19 +88,15 @@ export function SectorExposureCard({ lt }: { lt: LookThrough }) {
                 primary: pct.format(s.pct),
                 secondary: s.vsBenchmark === null ? undefined : `${pts(s.vsBenchmark)} vs S&P`,
                 title: `${s.key}: ${pct.format(s.pct)} · ${formatCurrency(s.value)}${s.vsBenchmark === null ? "" : ` · ${pts(s.vsBenchmark)} vs S&P 500`}`,
+                details: [
+                  { label: "Share of equities", value: pct.format(s.pct) },
+                  { label: "Value", value: formatCurrency(s.value) },
+                  ...(s.vsBenchmark === null
+                    ? []
+                    : [{ label: "vs S&P 500", value: pts(s.vsBenchmark), tone: s.vsBenchmark > 0.0005 ? ("gain" as const) : s.vsBenchmark < -0.0005 ? ("loss" as const) : undefined }]),
+                ],
               }))}
             />
-            <ul className="grid grid-cols-[1fr_auto_auto] gap-x-6 gap-y-1 text-sm">
-              {lt.sectors.filter((s) => s.pct >= 0.0005).map((s) => (
-                <li key={s.key} className="contents">
-                  <span>{s.key}</span>
-                  <span className="text-right tabular-nums">{pct.format(s.pct)}</span>
-                  <span className={cn("text-right tabular-nums", s.vsBenchmark !== null && s.vsBenchmark > 0.0005 && "text-gain", s.vsBenchmark !== null && s.vsBenchmark < -0.0005 && "text-loss")}>
-                    {s.vsBenchmark === null ? "" : pts(s.vsBenchmark)}
-                  </span>
-                </li>
-              ))}
-            </ul>
             <CoverageNote lt={lt} />
           </>
         ) : (
@@ -122,13 +118,17 @@ export function RegionExposureCard({ lt }: { lt: LookThrough }) {
         {lt.regions.length ? (
           <>
             <Treemap
-              height={220}
+              height={280}
               items={lt.regions.map((r) => ({
                 key: r.key,
                 label: r.key,
                 value: r.value,
                 primary: pct.format(r.pct),
                 title: `${r.key}: ${pct.format(r.pct)} · ${formatCurrency(r.value)}`,
+                details: [
+                  { label: "Share of equities", value: pct.format(r.pct) },
+                  { label: "Value", value: formatCurrency(r.value) },
+                ],
               }))}
             />
             <CoverageNote lt={lt} />

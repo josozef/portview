@@ -70,7 +70,7 @@ export function DashboardBody({
             <CardHeader>
               <CardTitle>Asset allocation</CardTitle>
               <CardDescription>
-                What your holdings move with, as a share of total value ({formatCurrency(totalValue)}). Select a tile to see its holdings.
+                What your holdings move with, as a share of total value ({formatCurrency(totalValue)}). Hover over a tile to see its holdings.
               </CardDescription>
             </CardHeader>
             <CardContent className="flex flex-col gap-4">
