@@ -53,10 +53,14 @@ describe("buildPerformance", () => {
     ],
   };
 
-  it("gives the benchmark line the same deposits as the portfolio", () => {
+  it("charts cumulative returns: the portfolio time-weighted, benchmarks by price alone", () => {
     const perf = buildPerformance({ points, prices, rates: [], period: "ytd", benchmarkId: "SPY", today: "2026-01-06" });
     expect(perf.chart.map((c) => c.value)).toEqual([100, 110, 160]);
-    perf.chart.forEach((c, i) => expect(c.bench).toBeCloseTo([100, 110, 160][i]));
+    // The $50 deposit on Jan 6 is not a return.
+    perf.chart.forEach((c, i) => expect(c.portfolio).toBeCloseTo([0, 0.1, 0.1][i]));
+    perf.chart.forEach((c, i) => expect(c.benches.SPY).toBeCloseTo([0, 0.1, 0.1][i]));
+    perf.chart.forEach((c, i) => expect(c.benches.QQQ).toBeCloseTo([0, 0.05, 0.1][i]));
+    expect(perf.chart.every((c) => c.benches["60/40"] === null)).toBe(true);
   });
 
   it("reports the period return, dollar gain and each benchmark's return", () => {
@@ -73,7 +77,7 @@ describe("buildPerformance", () => {
     expect(perf.risk.find((r) => r.id === "AGG")!.stats).toBeNull();
     expect(perf.risk.find((r) => r.id === "60/40")!.stats).toBeNull();
     expect(perf.benchmarks.find((b) => b.id === "AGG")!.return).toBeNull();
-    expect(perf.chart.every((c) => c.bench === null)).toBe(true);
+    expect(perf.chart.every((c) => c.benches.SPY !== null)).toBe(true);
   });
 
   it("handles an empty series", () => {

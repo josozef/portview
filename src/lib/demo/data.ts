@@ -3,7 +3,6 @@
  * Every account, position and amount here is invented; none of it comes from a real user.
  */
 import type { GroupHeader } from "@/components/holdings/holdings-table";
-import type { ChartPoint } from "@/components/dashboard/value-chart";
 import { makeLookup } from "@/lib/allocation/classify";
 import { buildExposure, type ExposureSummary } from "@/lib/allocation/exposure";
 import type { DashboardReturns } from "@/lib/dashboard/compute";
@@ -39,7 +38,7 @@ function weekdays(from: string, to: string): string[] {
 }
 
 /** A daily value series from Dec 31 to today: a random walk with a spring dip, scaled to the start and end values. */
-export function demoChartPoints(): ChartPoint[] {
+export function demoChartPoints(): { date: string; value: number; estimated: boolean }[] {
   const START_VALUE = Math.round(END_VALUE / 1.16);
   const dates = weekdays(YTD_BASE, DEMO_TODAY);
   const rand = mulberry32(20261127);
