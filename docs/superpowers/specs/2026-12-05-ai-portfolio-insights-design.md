@@ -125,6 +125,20 @@ Built in TS from data the app already computes; no raw rows:
   API data. Users are told in Settings that an AI model reads their holdings summary, and the
   feature can be turned off per user.
 
+## Amendment 2026-12-06: instrument facts and two more knowledge files
+
+The first live reads misread positions: a long inverse Treasury fund was read as "short TBF, a bet that
+yields fall", and bought puts as "sold puts collecting premium". Cause: each holding's `side` was its
+exposure direction, and inverse funds and bought puts have short exposure. Fix:
+
+- Each holding now carries `instrument`, `held` (long = bought, short = sold), `exposure`, a fund's
+  `name`, and `gainsIf`, a payoff line computed in TS (`describeHolding` in `summary.ts`). Options are
+  grouped per underlying and type ("KRE put"). The prompt treats these as authoritative.
+- Two more shared knowledge files: `instrument-mechanics.md` (inverse/leveraged funds, bought vs sold
+  options, futures) and `macro-lenses.md` (rate regimes, debt cycles, post-zero-rate refinancing,
+  flights to safety, money and industry themes). Both are neutral vocabulary, not forecasts.
+- `PROMPT_VERSION` 3 rewrites stored reads.
+
 ## Left to the builder
 
 - Exact mapping of market-portfolio classes to the app's asset classes (e.g. gold and commodities,

@@ -1,4 +1,4 @@
-import type { ExposureSummary } from "@/lib/allocation/exposure";
+import type { ExposureItem, ExposureSummary, InstrumentFacts } from "@/lib/allocation/exposure";
 import type { ClassKey } from "@/lib/allocation/taxonomy";
 import type { Performance } from "@/lib/dashboard/performance";
 import type { LookThrough, StyleGrid } from "@/lib/lookthrough/compute";
@@ -8,7 +8,24 @@ import type { SubClass } from "@/types/database";
 import { MARKET_PORTFOLIO } from "./config";
 import { computeGaps, type GuardrailGap } from "./guardrails";
 
-export type InsightHolding = { symbol: string; assetClass: ClassKey; subClass: SubClass | null; side: "long" | "short"; pct: number };
+export type InstrumentLabel = "stock" | "fund" | "inverse fund" | "call option" | "put option" | "future" | "bond" | "manual account" | "other";
+
+/**
+ * One holding as the model reads it. `held` is how it is owned (short = sold); `exposure` is which way it
+ * moves the portfolio. They differ for inverse funds and puts: a bought put is held long, short exposure.
+ * `gainsIf` is the payoff in words, computed here so the model never infers direction.
+ */
+export type InsightHolding = {
+  symbol: string;
+  name?: string;
+  instrument: InstrumentLabel;
+  held: "long" | "short";
+  exposure: "long" | "short";
+  assetClass: ClassKey;
+  subClass: SubClass | null;
+  pct: number;
+  gainsIf?: string;
+};
 
 export type InsightRisk = { id: string; label: string; stats: Omit<RiskStats, "annualised"> | null };
 
@@ -51,9 +68,9 @@ export function buildInsightInput({ exposure, lookThrough, perf }: { exposure: E
   for (const [side, slices] of [["long", exposure.long], ["short", exposure.short]] as const) {
     for (const s of slices) {
       for (const item of s.items) {
-        const symbol = labelOf(item);
-        const k = `${side}:${symbol}`;
-        const h = bySymbol.get(k) ?? { symbol, assetClass: s.assetClass, subClass: s.subClass, side, pct: 0 };
+        const base = describeHolding(item, labelOf(item), s.assetClass);
+        const k = `${side}:${base.symbol}`;
+        const h = bySymbol.get(k) ?? { ...base, exposure: side, assetClass: s.assetClass, subClass: s.subClass, pct: 0 };
         h.pct += share(Math.abs(item.value));
         bySymbol.set(k, h);
       }
@@ -96,4 +113,63 @@ function omitAnnualised(s: RiskStats): Omit<RiskStats, "annualised"> {
   const rest: Partial<RiskStats> = { ...s };
   delete rest.annualised;
   return rest as Omit<RiskStats, "annualised">;
+}
+
+type HoldingFacts = Pick<InsightHolding, "symbol" | "name" | "instrument" | "held" | "gainsIf">;
+
+/** Options are grouped per underlying and type ("KRE put"), so strikes and expiries don't split them. */
+export function describeHolding(item: ExposureItem, symbol: string, assetClass: ClassKey): HoldingFacts {
+  const f = item.facts;
+  if (item.manual || !f) return { symbol, instrument: item.manual ? "manual account" : "other", held: "long" };
+  const instrument = instrumentOf(f);
+  const shown = f.kind === "option" && f.underlying && f.optionType ? `${f.underlying} ${f.optionType}` : symbol;
+  const out: HoldingFacts = { symbol: shown, instrument, held: f.held, gainsIf: gainsIf(f, shown, assetClass) };
+  if (f.name) out.name = f.name;
+  return out;
+}
+
+function instrumentOf(f: InstrumentFacts): InstrumentLabel {
+  switch (f.kind) {
+    case "stock":
+      return "stock";
+    case "etf":
+    case "mutual_fund":
+      return f.inverse ? "inverse fund" : "fund";
+    case "option":
+      return f.optionType === "put" ? "put option" : "call option";
+    case "future":
+      return "future";
+    case "bond":
+      return "bond";
+    default:
+      return "other";
+  }
+}
+
+function gainsIf(f: InstrumentFacts, symbol: string, assetClass: ClassKey): string {
+  const sold = f.held === "short";
+  if (f.kind === "option") {
+    const u = f.underlying ?? symbol;
+    if (f.optionType === "put") {
+      return sold
+        ? `${u} stays above the strike (a sold put: collects premium, obliged to buy ${u} if it falls)`
+        : `${u} falls (a bought put: a directional bet or hedge against ${u}, not an income trade)`;
+    }
+    return sold
+      ? `${u} stays below the strike (a sold call: collects premium, gives up gains above the strike)`
+      : `${u} rises (a bought call: a leveraged bet on ${u} with limited loss)`;
+  }
+  if (f.kind === "future") {
+    const u = f.underlying ?? symbol;
+    return sold ? `${u} falls (a short future)` : `${u} rises (a long future)`;
+  }
+  // Funds, stocks and bonds: net direction is held side flipped once for an inverse fund.
+  const betsOnRise = f.inverse === sold;
+  if (f.inverse) {
+    const what = assetClass === "bonds" ? "bond prices" : "the index it tracks";
+    const tail = assetClass === "bonds" ? (betsOnRise ? ", that is if yields fall" : ", that is if yields rise") : "";
+    return `${what} ${betsOnRise ? "rise" : "fall"}${tail} (${sold ? "a short position in an inverse fund" : "a long position in an inverse fund"})`;
+  }
+  if (assetClass === "bonds") return sold ? `bond prices fall, that is if yields rise (sold short)` : `bond prices rise, that is if yields fall`;
+  return sold ? `${symbol} falls (sold short)` : `${symbol} rises`;
 }

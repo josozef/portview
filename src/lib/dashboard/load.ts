@@ -142,6 +142,7 @@ export async function loadDashboard(supabase: Supabase, portfolioId: string | nu
       underlying_symbol: p.underlying_symbol,
       option_type: p.option_type,
       market_value: p.market_value === null ? null : Number(p.market_value),
+      units: Number(p.units),
     }));
   let cash = 0;
   for (const a of included) {

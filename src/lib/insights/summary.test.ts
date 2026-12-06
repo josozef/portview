@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { exposure, lookThrough, perf, TOTAL } from "./fixtures";
+import type { ExposureItem, InstrumentFacts } from "@/lib/allocation/exposure";
+import type { ClassKey } from "@/lib/allocation/taxonomy";
+
 import { buildInsightInput } from "./summary";
 
 const DOLLARS = [TOTAL, 6172.89, 86419.53, 61728.94, 24690.59, 24691.58, 6173.89, 51234.57, 3456.79, 80000.01, 11111.17];
@@ -14,7 +17,7 @@ describe("buildInsightInput", () => {
   it("lists holdings by weight, long and short, summing to long + short", () => {
     const input = buildInsightInput({ exposure: exposure(), lookThrough: lookThrough(), perf: perf() });
     expect(input.holdings.map((h) => h.symbol)).toEqual(["SPY", "GLD", "QQQ", "TBF"]);
-    expect(input.holdings.at(-1)?.side).toBe("short");
+    expect(input.holdings.at(-1)?.exposure).toBe("short");
     const sum = input.holdings.reduce((s, h) => s + h.pct, 0);
     expect(sum).toBeCloseTo((86419.53 + 24691.58 + 6173.89) / TOTAL, 6);
   });
@@ -46,5 +49,43 @@ describe("manual accounts", () => {
     const input = buildInsightInput({ exposure: e, lookThrough: lookThrough(), perf: perf() });
     expect(JSON.stringify(input)).not.toContain("Joe Chase");
     expect(input.holdings.some((h) => h.symbol === "Manual account 1")).toBe(true);
+  });
+});
+
+describe("instrument facts", () => {
+  const facts = (f: Partial<InstrumentFacts>): InstrumentFacts => ({ kind: "etf", held: "long", optionType: null, underlying: null, inverse: false, name: null, ...f });
+  const read = (items: ExposureItem[], side: "long" | "short", assetClass: ClassKey = "equities") => {
+    const slice = { assetClass, subClass: null, value: 0, pct: 0, items };
+    const e = exposure({ long: side === "long" ? [slice] : [], short: side === "short" ? [slice] : [] });
+    return buildInsightInput({ exposure: e, lookThrough: lookThrough(), perf: perf() }).holdings;
+  };
+
+  it("a long inverse Treasury fund is held long, short exposure, and gains if yields rise", () => {
+    const [h] = read([{ symbol: "TBF", value: -5000.01, facts: facts({ inverse: true, name: "ProShares Short 20+ Year Treasury" }) }], "short", "bonds");
+    expect(h).toMatchObject({ symbol: "TBF", instrument: "inverse fund", held: "long", exposure: "short", name: "ProShares Short 20+ Year Treasury" });
+    expect(h.gainsIf).toContain("yields rise");
+    expect(h.gainsIf).toContain("long position in an inverse fund");
+  });
+
+  it("bought puts are grouped per underlying and read as directional, not income", () => {
+    const put = (symbol: string) => ({ symbol, value: -1000.01, facts: facts({ kind: "option", optionType: "put", underlying: "KRE" }) });
+    const hs = read([put("KRE 270115P50"), put("KRE 270618P45")], "short");
+    expect(hs).toHaveLength(1);
+    expect(hs[0]).toMatchObject({ symbol: "KRE put", instrument: "put option", held: "long", exposure: "short" });
+    expect(hs[0].gainsIf).toMatch(/^KRE falls/);
+    expect(hs[0].gainsIf).toContain("not an income trade");
+  });
+
+  it("a sold put is held short, long exposure, and collects premium", () => {
+    const [h] = read([{ symbol: "XLP 270115P70", value: 500.01, facts: facts({ kind: "option", optionType: "put", underlying: "XLP", held: "short" }) }], "long");
+    expect(h).toMatchObject({ symbol: "XLP put", held: "short", exposure: "long" });
+    expect(h.gainsIf).toContain("collects premium");
+  });
+
+  it("a plain long fund gains if it rises; a manual account gets no payoff line", () => {
+    const hs = read([{ symbol: "SPY", value: 1000.01, facts: facts({}) }, { symbol: "My futures", value: 10.01, manual: true }], "long");
+    expect(hs.find((h) => h.symbol === "SPY")?.gainsIf).toBe("SPY rises");
+    const m = hs.find((h) => h.instrument === "manual account");
+    expect(m?.gainsIf).toBeUndefined();
   });
 });

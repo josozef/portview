@@ -18,4 +18,10 @@ describe("brevity", () => {
     expect(p).toMatch(/60 to 100 words/);
     expect(p).toMatch(/at most one number per field/);
   });
+  it("treats gainsIf as authoritative and premium only for sold options", () => {
+    const p = systemPrompt("K");
+    expect(p).toContain('never infer direction from "exposure" alone');
+    expect(p).toContain("never as a short position");
+    expect(p).toContain('Only holdings with held "short" on an option collect premium');
+  });
 });

@@ -116,7 +116,24 @@ describe("buildExposure", () => {
 describe("buildExposure items", () => {
   it("merges the same symbol held in two accounts", () => {
     const e = buildExposure([pos("GLD", 100), pos("GLD", 200)], 0, 300, lookup);
-    expect(e.long[0].items).toEqual([{ symbol: "GLD", value: 300 }]);
+    expect(e.long[0].items.map(({ symbol, value }) => ({ symbol, value }))).toEqual([{ symbol: "GLD", value: 300 }]);
+  });
+});
+
+describe("instrument facts on items", () => {
+  const item = (inputs: ExposureInput[]) => {
+    const e = buildExposure(inputs, 0, 10000, lookup);
+    return [...e.long, ...e.short].flatMap((s) => s.items)[0];
+  };
+  it("a long inverse fund is held long and marked inverse, with its name", () => {
+    expect(item([pos("TBF", 1000, { description: "ProShares Short 20+ Year Treasury", units: 50 })]).facts).toEqual({
+      kind: "etf", held: "long", optionType: null, underlying: null, inverse: true, name: "ProShares Short 20+ Year Treasury",
+    });
+  });
+  it("a bought put is held long; a sold put (negative units) is held short", () => {
+    const opt = { kind: "option" as const, underlying_symbol: "gld ", option_type: "put" as const };
+    expect(item([pos("GLD P", 300, { ...opt, units: 2 })]).facts).toMatchObject({ held: "long", optionType: "put", underlying: "GLD", name: null });
+    expect(item([pos("GLD P", -300, { ...opt, units: -2 })]).facts).toMatchObject({ held: "short", optionType: "put" });
   });
 });
 
