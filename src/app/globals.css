@@ -65,7 +65,7 @@
   --radius: 0.625rem;
   --background: oklch(1 0 0);
   /* Faint tint of the logo green behind the signed-in content area, so white cards stand out */
-  --surface: oklch(0.982 0.008 170);
+  --surface: oklch(0.992916 0.0039 164.880033);
   --foreground: oklch(0.145 0 0);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.145 0 0);
