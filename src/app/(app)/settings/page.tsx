@@ -1,5 +1,6 @@
 import { connection as requestTime } from "next/server";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { Suspense } from "react";
 
 import { disconnect, linkBrokerage, syncNow } from "@/app/(app)/settings/actions";
@@ -201,6 +202,11 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Search>
           <CardTitle>Classify symbols</CardTitle>
           <CardDescription>
             Holdings PortSniper doesn&apos;t recognise yet, and any you&apos;ve classified yourself. The dashboard groups them by what they move with.
+            You can also set any holding&apos;s class from the Class column on{" "}
+            <Link href="/holdings" className="underline underline-offset-2">
+              Holdings
+            </Link>
+            .
           </CardDescription>
         </CardHeader>
         <CardContent>

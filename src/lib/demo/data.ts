@@ -9,6 +9,7 @@ import type { DashboardReturns } from "@/lib/dashboard/compute";
 import { buildPerformance, type Performance } from "@/lib/dashboard/performance";
 import type { PricePoint } from "@/lib/market/benchmarks";
 import type { DividendRow, Frequency, YearTotals } from "@/lib/dividends/compute";
+import { rowClass } from "@/lib/holdings/classes";
 import type { HoldingRow } from "@/lib/holdings/rows";
 import { buildLookThrough, type FundLite, type LookThrough, type ProfileLite, type StockStyle } from "@/lib/lookthrough/compute";
 import type { Tables } from "@/types/database";
@@ -458,4 +459,17 @@ export const demoPerformance: Performance = buildPerformance({
   period: "ytd",
   benchmarkId: "SPY",
   today: DEMO_TODAY,
+});
+
+/** Holding rows with their asset class and sector, for the holdings screenshot. */
+export const demoClassedHoldingRows = demoHoldingRows.map((r) => {
+  const funds = new Map(DEMO_FUNDS.filter((f) => f.usable).map((f) => [f.symbol, f.sector_weights]));
+  const profiles = new Map(DEMO_PROFILES.map((p) => [p.symbol, p.sector]));
+  const position = { symbol: r.symbol, kind: r.kind, description: r.description, underlying_symbol: r.option?.underlying ?? null };
+  const cls = rowClass(
+    position,
+    { merged: DEMO_CLASSES, shared: DEMO_CLASSES, user: () => undefined },
+    { stockSector: (s) => profiles.get(s), fundSectors: (s) => funds.get(s) },
+  );
+  return { ...r, cls };
 });

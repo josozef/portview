@@ -22,7 +22,7 @@ import {
   demoDividendRows,
   demoFlowsNeedingReview,
   demoGroupsByAccount,
-  demoHoldingRows,
+  demoClassedHoldingRows,
   demoRecentFlows,
   demoReturns,
   demoTotals,
@@ -115,7 +115,7 @@ function HoldingsScreen() {
       <PageHeader title="Holdings" description="Current positions across your accounts." />
       <div className="flex flex-col gap-4">
         <HoldingsToolbar view="Detailed" />
-        <HoldingsTable groups={demoGroupsByAccount(demoHoldingRows)} showAccount={false} showGroupHeaders />
+        <HoldingsTable groups={demoGroupsByAccount(demoClassedHoldingRows)} showAccount={false} showGroupHeaders />
       </div>
     </Frame>
   );

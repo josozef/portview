@@ -12,6 +12,7 @@ import { SetupNotice } from "@/components/setup-notice";
 import { UrlSelect } from "@/components/url-select";
 import { etToday } from "@/lib/dates";
 import { loadDividendData } from "@/lib/data/dividends";
+import { loadHoldingClasses } from "@/lib/data/holding-classes";
 import { includedTotal, loadAccounts, loadLatestSnapshots, loadPortfolios } from "@/lib/data/queries";
 import { buildDividendRows, parseDividendSort, sortDividendRows, yearTotals, type DividendSort } from "@/lib/dividends/compute";
 import { groupRows, parseGroupBy, parseView, type GroupBy, type HoldingsView } from "@/lib/holdings/groups";
@@ -112,9 +113,11 @@ async function Holdings({ searchParams }: { searchParams: Promise<Search> }) {
       </>
     );
   } else {
+    const shownIds = new Set(rows.map((r) => r.id));
+    const classes = await loadHoldingClasses(supabase, (positions ?? []).filter((p) => shownIds.has(p.id)));
     body = (
       <HoldingsTable
-        groups={toHeaders(rows)}
+        groups={toHeaders(rows.map((r) => ({ ...r, cls: classes.get(r.id) })))}
         showAccount={state.group !== "account" && !state.account}
         showGroupHeaders={state.group !== "none"}
       />
