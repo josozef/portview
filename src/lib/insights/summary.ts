@@ -19,6 +19,8 @@ export type InsightRisk = { id: string; label: string; stats: Omit<RiskStats, "a
 export type InsightInput = {
   period: { start: string | null; end: string | null };
   holdings: InsightHolding[];
+  /** Largest single companies, held directly or through funds (look-through), as a share of total value. */
+  topExposures: { symbol: string; pct: number; via: string[] }[];
   classes: { key: ClassKey; pct: number; marketPortfolio: number | null }[];
   cashPct: number;
   longPct: number;
@@ -67,6 +69,7 @@ export function buildInsightInput({ exposure, lookThrough, perf }: { exposure: E
   const base: Omit<InsightInput, "gaps"> = {
     period: { start: perf.start, end: perf.end },
     holdings,
+    topExposures: lookThrough.top.map((t) => ({ symbol: t.symbol, pct: share(t.value), via: t.via })),
     classes,
     cashPct: exposure.cashPct,
     longPct: exposure.longPct,
@@ -82,6 +85,7 @@ export function buildInsightInput({ exposure, lookThrough, perf }: { exposure: E
 }
 
 function omitAnnualised(s: RiskStats): Omit<RiskStats, "annualised"> {
-  const { annualised: _annualised, ...rest } = s;
-  return rest;
+  const rest: Partial<RiskStats> = { ...s };
+  delete rest.annualised;
+  return rest as Omit<RiskStats, "annualised">;
 }

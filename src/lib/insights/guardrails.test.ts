@@ -8,6 +8,7 @@ function base(p: Partial<Omit<InsightInput, "gaps">> = {}): Omit<InsightInput, "
   return {
     period: { start: null, end: null },
     holdings: [{ symbol: "SPY", assetClass: "equities", subClass: null, side: "long", pct: 0.05 }],
+    topExposures: [],
     classes: [],
     cashPct: 0,
     longPct: 1,
@@ -21,7 +22,7 @@ function base(p: Partial<Omit<InsightInput, "gaps">> = {}): Omit<InsightInput, "
     ...p,
   };
 }
-const holding = (pct: number) => ({ symbol: "NVDA", assetClass: "equities" as const, subClass: null, side: "long" as const, pct });
+const company = (pct: number) => ({ symbol: "NVDA", pct, via: ["Direct", "QQQ"] });
 const risk = (portfolio: Parameters<typeof stats>[0]) => [
   { id: "portfolio", label: "Portfolio", stats: stats(portfolio) },
   { id: "SPY", label: "SPY", stats: stats({ volatility: 0.15 }) },
@@ -29,11 +30,15 @@ const risk = (portfolio: Parameters<typeof stats>[0]) => [
 ];
 
 describe("computeGaps", () => {
-  it("flags a holding over 10% but not one under", () => {
-    expect(computeGaps(base({ holdings: [holding(0.12)] }))).toContainEqual(
+  it("flags a single company over 10% but not one under", () => {
+    expect(computeGaps(base({ topExposures: [company(0.12)] }))).toContainEqual(
       expect.objectContaining({ id: "holding:NVDA", kind: "holding", severity: "warn", direction: "over" }),
     );
-    expect(computeGaps(base({ holdings: [holding(0.09)] }))).toEqual([]);
+    expect(computeGaps(base({ topExposures: [company(0.09)] }))).toEqual([]);
+  });
+
+  it("does not flag a diversified fund for size alone", () => {
+    expect(computeGaps(base({ holdings: [{ symbol: "VTI", assetClass: "equities", subClass: null, side: "long", pct: 0.4 }] }))).toEqual([]);
   });
 
   it("flags a sector above twice its benchmark weight", () => {

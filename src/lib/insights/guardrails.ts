@@ -1,4 +1,4 @@
-import { MARKET_PORTFOLIO, THRESHOLDS } from "./config";
+import { THRESHOLDS } from "./config";
 import type { InsightInput } from "./summary";
 
 export type GuardrailGap = {
@@ -26,7 +26,8 @@ export function computeGaps(input: Base): GuardrailGap[] {
   const out: GuardrailGap[] = [];
   if (input.holdings.length === 0) return out;
 
-  for (const h of input.holdings) {
+  // Concentration is about single companies (direct or through funds), not diversified funds like VTI.
+  for (const h of input.topExposures) {
     if (h.pct > THRESHOLDS.holdingPct) {
       out.push(gap({ kind: "holding", key: h.symbol, pct: h.pct, reference: THRESHOLDS.holdingPct, severity: "warn", direction: "over" }));
     }

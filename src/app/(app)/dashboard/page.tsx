@@ -11,6 +11,8 @@ import { SegmentedLinks } from "@/components/segmented-links";
 import { SetupNotice } from "@/components/setup-notice";
 import { availablePeriods, buildPerformance, parseBenchmark, parsePeriod } from "@/lib/dashboard/performance";
 import { loadDashboard } from "@/lib/dashboard/load";
+import { insightInputFromDashboard, insightScope } from "@/lib/insights/dashboard-input";
+import { loadInsight, type InsightView } from "@/lib/insights/refresh";
 import { parsePortfolioId } from "@/lib/portfolios/portfolios";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
@@ -49,6 +51,18 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Search> }) {
     today: data.today,
   });
 
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  let insight: InsightView | undefined;
+  if (user) {
+    try {
+      insight = await loadInsight(supabase, user.id, insightScope(portfolioId), insightInputFromDashboard(data));
+    } catch (e) {
+      console.error("[insights] could not load the portfolio read", e);
+    }
+  }
+
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -71,6 +85,8 @@ async function Dashboard({ searchParams }: { searchParams: Promise<Search> }) {
         totalValue={data.totalValue}
         exposure={data.exposure}
         lookThrough={data.lookThrough}
+        insight={insight}
+        insightPortfolio={portfolioId}
         banners={
           <Banners
             connectionErrors={data.connectionErrors}

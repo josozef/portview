@@ -1,7 +1,7 @@
 "use client";
 
 import { ChartScatter } from "lucide-react";
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { RiskRow } from "@/lib/dashboard/performance";
@@ -58,7 +58,9 @@ export function RiskPanel({
   start,
   end,
   estimated,
+  footer,
 }: {
+  footer?: ReactNode;
   rows: RiskRow[];
   riskFreeAvg: number | null;
   start: string | null;
@@ -148,6 +150,7 @@ export function RiskPanel({
         <div className="flex min-w-0 flex-col gap-3 border-t pt-6 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
           <RiskScatter rows={rows} metric={selected} rfLine={rfLine} annualised={annualised} enough={enough} />
         </div>
+      {footer}
       </CardContent>
     </Card>
   );

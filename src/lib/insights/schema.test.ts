@@ -18,7 +18,8 @@ describe("parseInsightContent", () => {
     expect(parseInsightContent(valid, gaps)).toEqual(valid);
   });
   it("rejects a missing field", () => {
-    const { riskNote: _r, ...rest } = valid;
+    const rest: Partial<typeof valid> = { ...valid };
+    delete rest.riskNote;
     expect(parseInsightContent(rest, gaps)).toBeNull();
   });
   it("rejects a guardrail for a gap that was not supplied", () => {
