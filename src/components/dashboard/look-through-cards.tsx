@@ -154,8 +154,8 @@ export function TopExposuresCard({ lt, totalValue }: { lt: LookThrough; totalVal
             <thead className="text-muted-foreground text-xs">
               <tr>
                 <th className="pb-2 text-left font-normal">Company</th>
-                <th className="pb-2 text-right font-normal">Share</th>
-                <th className="pb-2 text-right font-normal">Value</th>
+                <th className="pb-2 pl-3 text-right font-normal">Share</th>
+                <th className="pb-2 pl-3 text-right font-normal">Value</th>
                 <th className="pb-2 pl-4 text-left font-normal">Through</th>
               </tr>
             </thead>
@@ -163,11 +163,11 @@ export function TopExposuresCard({ lt, totalValue }: { lt: LookThrough; totalVal
               {lt.top.map((t) => (
                 <tr key={t.symbol} className="border-t">
                   <td className="py-1.5">
-                    <span className="font-medium">{t.symbol}</span>
-                    {t.name && <span className="text-muted-foreground"> · {t.name}</span>}
+                    <div className="font-medium">{t.symbol}</div>
+                    {t.name && <div className="text-muted-foreground text-xs">{t.name}</div>}
                   </td>
-                  <td className="py-1.5 text-right tabular-nums">{pct.format(totalValue > 0 ? t.value / totalValue : 0)}</td>
-                  <td className="py-1.5 text-right tabular-nums">{formatCurrency(t.value)}</td>
+                  <td className="py-1.5 pl-3 text-right whitespace-nowrap tabular-nums">{pct.format(totalValue > 0 ? t.value / totalValue : 0)}</td>
+                  <td className="py-1.5 pl-3 text-right whitespace-nowrap tabular-nums">{formatCurrency(t.value)}</td>
                   <td className="text-muted-foreground py-1.5 pl-4">{t.via.map((v) => (v === "direct" ? "Direct" : v)).join(", ")}</td>
                 </tr>
               ))}

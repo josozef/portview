@@ -74,17 +74,17 @@ export function RiskPanel({
   const rfLine = riskFreeAvg === null ? null : annualised ? riskFreeAvg : riskFreeAvg * (days / 365);
 
   return (
-    <>
-      <Card>
-        <CardHeader>
-          <CardTitle>Risk vs benchmarks</CardTitle>
-          <CardDescription>
-            From daily returns{start && end ? `, ${dateRange(start, end)}` : ""}.
-            {riskFreeAvg !== null && ` Risk-free rate ${pct1(riskFreeAvg)} (3-month T-bill).`}
-            {estimated && " Includes estimated history."}
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
+    <Card>
+      <CardHeader>
+        <CardTitle>Risk vs benchmarks</CardTitle>
+        <CardDescription>
+          From daily returns{start && end ? `, ${dateRange(start, end)}` : ""}.
+          {riskFreeAvg !== null && ` Risk-free rate ${pct1(riskFreeAvg)} (3-month T-bill).`}
+          {estimated && " Includes estimated history."}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-6 lg:grid-cols-2">
+        <div className="flex min-w-0 flex-col gap-3">
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
@@ -144,10 +144,12 @@ export function RiskPanel({
               ? "Select Sharpe, Sortino or Standard deviation to chart it. Beta and Alpha are measured against the S&P 500 alone, so they aren't charted."
               : "Not enough history for risk figures yet. They appear after 20 days of returns in the period."}
           </p>
-        </CardContent>
-      </Card>
-      <RiskScatter rows={rows} metric={selected} rfLine={rfLine} annualised={annualised} enough={enough} />
-    </>
+        </div>
+        <div className="flex min-w-0 flex-col gap-3 border-t pt-6 lg:border-t-0 lg:border-l lg:pt-0 lg:pl-6">
+          <RiskScatter rows={rows} metric={selected} rfLine={rfLine} annualised={annualised} enough={enough} />
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -208,11 +210,11 @@ function RiskScatter({
       : null;
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-start justify-between gap-4">
-        <div className="flex flex-col gap-1.5">
-          <CardTitle>{copy.title}</CardTitle>
-          <CardDescription>{copy.caption}</CardDescription>
+    <>
+      <div className="flex flex-row items-start justify-between gap-4">
+        <div className="flex flex-col gap-1">
+          <h3 className="text-sm font-medium">{copy.title}</h3>
+          <p className="text-muted-foreground text-xs">{copy.caption}</p>
         </div>
         <div className="text-muted-foreground flex shrink-0 gap-3 text-xs">
           <span className="flex items-center gap-1.5">
@@ -224,8 +226,8 @@ function RiskScatter({
             Benchmarks
           </span>
         </div>
-      </CardHeader>
-      <CardContent className="flex flex-col gap-2">
+      </div>
+      <div className="flex flex-col gap-2">
         {!enough || pts.length === 0 ? (
           <p className="text-muted-foreground py-16 text-center text-sm">Not enough history to chart risk yet.</p>
         ) : (
@@ -303,7 +305,7 @@ function RiskScatter({
           </svg>
         )}
         {enough && takeaway && <p className="text-muted-foreground text-xs">{takeaway}</p>}
-      </CardContent>
-    </Card>
+      </div>
+    </>
   );
 }

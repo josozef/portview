@@ -31,7 +31,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <TopNav className="px-3 pb-2 md:hidden" />
       </header>
 
-      <main className="flex-1 overflow-x-clip">
+      <main className="bg-surface flex-1 overflow-x-clip">
         <MainContainer>{children}</MainContainer>
       </main>
     </div>
