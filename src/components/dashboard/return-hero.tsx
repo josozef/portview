@@ -19,7 +19,6 @@ export function ReturnHero({ perf }: { perf: Performance }) {
         <CardDescription>{PERIOD_LABEL[perf.period]} return</CardDescription>
         <p className="text-muted-foreground text-xs">
           {perf.start && perf.end ? `${dateRange(perf.start, perf.end)} · time-weighted` : "No history yet"}
-          {perf.estimated && " · includes estimated history"}
         </p>
       </CardHeader>
       <CardContent className="flex flex-col gap-5">
@@ -57,6 +56,11 @@ export function ReturnHero({ perf }: { perf: Performance }) {
             </div>
           ))}
         </div>
+        {perf.estimated && (
+          <p className="text-muted-foreground/70 text-[11px] leading-snug">
+            Includes estimated values: balance history from before the first sync, or a stale manual value.
+          </p>
+        )}
       </CardContent>
     </Card>
   );

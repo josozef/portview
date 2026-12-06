@@ -7,12 +7,10 @@ export function Banners({
   connectionErrors,
   flowsNeedingReview,
   unpricedFlows,
-  estimated,
 }: {
   connectionErrors: string[];
   flowsNeedingReview: number;
   unpricedFlows: number;
-  estimated: boolean;
 }) {
   const banners: Banner[] = [];
   for (const error of connectionErrors) {
@@ -33,9 +31,6 @@ export function Banners({
       href: "/cash-flows",
       action: "Review",
     });
-  }
-  if (estimated) {
-    banners.push({ tone: "info", text: "Returns include estimated data (balance history from before the first sync, or a stale manual value)." });
   }
   if (!banners.length) return null;
 
