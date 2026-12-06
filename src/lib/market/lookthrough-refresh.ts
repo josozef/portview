@@ -1,7 +1,7 @@
 // No "server-only" here so scripts can use it; callers pass keys.
 import type { SupabaseClient } from "@supabase/supabase-js";
 
-import type { Database, PositionKind, TablesInsert } from "@/types/database";
+import type { Database, FundHolding, PositionKind, TablesInsert } from "@/types/database";
 
 import { refreshStamp, selectStaleSymbols } from "./dividends";
 import { fetchEodhdFundamentals, parseFund, parseStock } from "./eodhd";
@@ -10,6 +10,14 @@ import { fetchEodhdFundamentals, parseFund, parseStock } from "./eodhd";
 export const LOOK_THROUGH_REFRESH_LIMIT = 100;
 /** Always refreshed: its sector weights are the S&P 500 comparison. */
 export const BENCHMARK_FUND = "SPY";
+/**
+ * Extra stock profiles per run for the style box: the S&P 500's holdings (the reference
+ * universe) and the US holdings of funds you own. 300 profiles = 3,000 requests.
+ */
+export const STYLE_REFRESH_LIMIT = 300;
+/** Per fund, US holdings until this share of the fund is covered (SPY: all of them). */
+const STYLE_FUND_COVERAGE = 0.95;
+const STYLE_CONCURRENCY = 5;
 
 type FundRow = TablesInsert<"fund_exposures">;
 type ProfileRow = TablesInsert<"security_profiles">;
@@ -22,7 +30,31 @@ export type LookThroughStore = {
   profileStamps(): Promise<Map<string, string | null>>;
   saveFund(symbol: string, row: FundRow): Promise<void>;
   saveProfile(symbol: string, row: ProfileRow): Promise<void>;
+  /** Stored holdings of these funds. */
+  fundHoldings(symbols: string[]): Promise<Map<string, FundHolding[]>>;
 };
+
+/**
+ * Stocks whose style the style box needs, most important first: every US holding of SPY (the
+ * reference universe), then each held fund's US holdings by weight until 95% of it is covered.
+ */
+export function styleUniverse(funds: string[], holdings: Map<string, FundHolding[]>): string[] {
+  const out: string[] = [];
+  const add = (h: FundHolding) => {
+    if (h.region === "North America" && h.weight > 0) out.push(h.symbol.trim().toUpperCase());
+  };
+  for (const h of holdings.get(BENCHMARK_FUND) ?? []) add(h);
+  for (const f of funds) {
+    if (f === BENCHMARK_FUND) continue;
+    let covered = 0;
+    for (const h of [...(holdings.get(f) ?? [])].sort((a, b) => b.weight - a.weight)) {
+      if (covered >= STYLE_FUND_COVERAGE) break;
+      add(h);
+      covered += Math.max(h.weight, 0);
+    }
+  }
+  return [...new Set(out)];
+}
 
 const FUND_KINDS: PositionKind[] = ["etf", "mutual_fund"];
 
@@ -77,6 +109,14 @@ export async function refreshLookThrough(
     store.profileStamps(),
   ]);
   const { funds, stocks } = selectLookThroughTargets({ positions, lookThrough, fundStamps, profileStamps, now, limit: LOOK_THROUGH_REFRESH_LIMIT });
+  const heldFunds = [...new Set(fundSymbols)].filter((f) => lookThrough.get(f) !== false);
+  const universe = styleUniverse(heldFunds, await store.fundHoldings([BENCHMARK_FUND, ...heldFunds]));
+  const styleStocks = selectStaleSymbols(
+    universe.filter((sym) => !stocks.includes(sym)),
+    profileStamps,
+    now,
+    STYLE_REFRESH_LIMIT,
+  );
 
   let refreshed = 0;
   let failed = 0;
@@ -102,18 +142,18 @@ export async function refreshLookThrough(
       failed++;
     }
   }
-  for (const symbol of stocks) {
-    if (timeUp()) return { refreshed, failed };
+  const saveStock = async (symbol: string) => {
     try {
-      const s = parseStock(await fetchChecked(symbol));
+      const st = parseStock(await fetchChecked(symbol));
       await store.saveProfile(symbol, {
         symbol,
-        name: s.name,
-        sector: s.sector,
-        industry: s.industry,
-        country: s.country,
-        region: s.region,
-        market_cap: s.marketCap,
+        name: st.name,
+        sector: st.sector,
+        industry: st.industry,
+        country: st.country,
+        region: st.region,
+        market_cap: st.marketCap,
+        ...st.style,
         refreshed_at: refreshStamp(now, false),
         last_error: null,
       });
@@ -122,7 +162,13 @@ export async function refreshLookThrough(
       await store.saveProfile(symbol, { symbol, refreshed_at: refreshStamp(now, true), last_error: message(e) });
       failed++;
     }
-  }
+  };
+  // Stocks a few at a time: the style universe is hundreds of symbols.
+  const queue = [...stocks, ...styleStocks];
+  const worker = async () => {
+    while (queue.length && !timeUp()) await saveStock(queue.shift()!);
+  };
+  await Promise.all(Array.from({ length: STYLE_CONCURRENCY }, worker));
   return { refreshed, failed };
 }
 
@@ -147,5 +193,10 @@ export function supabaseLookThroughStore(db: Db): LookThroughStore {
       new Map((check(await db.from("security_profiles").select("symbol, refreshed_at")) ?? []).map((r) => [r.symbol, r.refreshed_at])),
     saveFund: async (_symbol, row) => void check(await db.from("fund_exposures").upsert(row)),
     saveProfile: async (_symbol, row) => void check(await db.from("security_profiles").upsert(row)),
+    fundHoldings: async (symbols) => {
+      if (!symbols.length) return new Map();
+      const rows = check(await db.from("fund_exposures").select("symbol, holdings").in("symbol", symbols)) ?? [];
+      return new Map(rows.map((r) => [r.symbol, r.holdings ?? []]));
+    },
   };
 }

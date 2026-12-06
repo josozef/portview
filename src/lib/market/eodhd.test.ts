@@ -72,9 +72,27 @@ describe("parseStock", () => {
       General: { Name: "NVIDIA Corp", Sector: "Technology", Industry: "Semiconductors", CountryISO: "US" },
       Highlights: { MarketCapitalization: 3351845011456 },
     });
-    expect(s).toEqual({ name: "NVIDIA Corp", sector: "Technology", industry: "Semiconductors", country: "US", region: "North America", marketCap: 3351845011456 });
+    expect(s).toMatchObject({ name: "NVIDIA Corp", sector: "Technology", industry: "Semiconductors", country: "US", region: "North America", marketCap: 3351845011456 });
+  });
+  it("reads valuation and growth for the style box (JPM, as EODHD returned it)", () => {
+    const s = parseStock({
+      Valuation: { TrailingPE: 13.3326, ForwardPE: 12.1507, PriceSalesTTM: 4.4255, PriceBookMRQ: 2.3472, EnterpriseValueEbitda: 0 },
+      Highlights: { MarketCapitalization: 844085526528, DividendYield: 0.0192, QuarterlyRevenueGrowthYOY: 0.102, QuarterlyEarningsGrowthYOY: 0.099 },
+    });
+    expect(s.style).toEqual({
+      trailing_pe: 13.3326,
+      forward_pe: 12.1507,
+      price_book: 2.3472,
+      price_sales: 4.4255,
+      dividend_yield: 0.0192,
+      revenue_growth: 0.102,
+      earnings_growth: 0.099,
+    });
   });
   it("handles missing fields", () => {
-    expect(parseStock({})).toEqual({ name: null, sector: null, industry: null, country: null, region: null, marketCap: null });
+    expect(parseStock({})).toEqual({
+      name: null, sector: null, industry: null, country: null, region: null, marketCap: null,
+      style: { trailing_pe: null, forward_pe: null, price_book: null, price_sales: null, dividend_yield: null, revenue_growth: null, earnings_growth: null },
+    });
   });
 });

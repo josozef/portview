@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import spy from "./fixtures/eodhd-spy.json";
-import { refreshLookThrough, selectLookThroughTargets, type LookThroughStore } from "./lookthrough-refresh";
+import type { FundHolding } from "@/types/database";
+
+import { refreshLookThrough, selectLookThroughTargets, styleUniverse, type LookThroughStore } from "./lookthrough-refresh";
 
 const NOW = new Date("2026-12-06T10:30:00Z");
 
@@ -42,7 +44,7 @@ describe("selectLookThroughTargets", () => {
   });
 });
 
-function memoryStore(): LookThroughStore & { funds: Map<string, unknown>; profiles: Map<string, unknown> } {
+function memoryStore(holdings = new Map<string, FundHolding[]>()): LookThroughStore & { funds: Map<string, unknown>; profiles: Map<string, unknown> } {
   const funds = new Map<string, unknown>();
   const profiles = new Map<string, unknown>();
   return {
@@ -57,8 +59,21 @@ function memoryStore(): LookThroughStore & { funds: Map<string, unknown>; profil
     profileStamps: async () => new Map(),
     saveFund: async (symbol, row) => void funds.set(symbol, row),
     saveProfile: async (symbol, row) => void profiles.set(symbol, row),
+    fundHoldings: async () => holdings,
   };
 }
+
+const h = (symbol: string, weight: number, region: FundHolding["region"] = "North America"): FundHolding => ({ symbol, name: null, sector: null, region, weight });
+
+describe("styleUniverse", () => {
+  it("takes all of SPY's US holdings, then each fund's US holdings until 95% is covered", () => {
+    const holdings = new Map([
+      ["SPY", [h("AAPL", 0.07), h("XOM", 0.01), h("SHEL", 0.01, "Europe")]],
+      ["QQQ", [h("NVDA", 0.6), h("AAPL", 0.36), h("TINY", 0.04)]],
+    ]);
+    expect(styleUniverse(["QQQ", "SPY"], holdings)).toEqual(["AAPL", "XOM", "NVDA"]);
+  });
+});
 
 describe("refreshLookThrough", () => {
   it("stores parsed funds and profiles, and stamps failures without stopping", async () => {
@@ -93,5 +108,17 @@ describe("refreshLookThrough", () => {
     const result = await refreshLookThrough(store, "key", NOW, fetcher, { deadline: 150, clock: () => t });
     expect(result).toEqual({ refreshed: 2, failed: 0 });
     expect(store.profiles.size).toBe(0);
+  });
+
+  it("also refreshes the style universe and stores valuation and growth", async () => {
+    const store = memoryStore(new Map([["SPY", [h("XOM", 0.01)]]]));
+    const fetcher = async (symbol: string) =>
+      symbol === "XOM"
+        ? { General: { Name: "Exxon", CountryISO: "US" }, Valuation: { ForwardPE: 12.85, PriceBookMRQ: 2.41 }, Highlights: { MarketCapitalization: 6.6e11, QuarterlyRevenueGrowthYOY: 0.326 } }
+        : symbol === "NVDA"
+          ? { General: { Name: "NVIDIA", CountryISO: "US" }, Highlights: { MarketCapitalization: 3e12 } }
+          : spy;
+    await refreshLookThrough(store, "key", NOW, fetcher);
+    expect(store.profiles.get("XOM")).toMatchObject({ forward_pe: 12.85, price_book: 2.41, revenue_growth: 0.326, market_cap: 6.6e11 });
   });
 });

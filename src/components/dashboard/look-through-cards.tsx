@@ -21,47 +21,100 @@ function Empty() {
   return <p className="text-muted-foreground text-sm">No stock or equity fund holdings yet, or their data hasn&apos;t loaded. It refreshes nightly.</p>;
 }
 
-/** Equity style: size only (EODHD has no value/growth data). */
+const SIZE_ROWS = [
+  { key: "large", label: "Large" },
+  { key: "mid", label: "Mid" },
+  { key: "small", label: "Small" },
+] as const;
+const STYLE_COLS = [
+  { key: "value", label: "Value" },
+  { key: "blend", label: "Blend" },
+  { key: "growth", label: "Growth" },
+] as const;
+
+/**
+ * Equity style box: company size by value / blend / growth, as shares of equity. Falls back to
+ * size alone until style data has loaded.
+ */
 export function EquityStyleCard({ lt, totalValue }: { lt: LookThrough; totalValue: number }) {
-  const rows = [
-    { label: "Large", value: lt.size.large },
-    { label: "Mid", value: lt.size.mid },
-    { label: "Small", value: lt.size.small },
-  ];
-  const max = Math.max(...rows.map((r) => r.value), 0);
+  const grid = lt.style;
+  const cells = grid ? SIZE_ROWS.flatMap((r) => STYLE_COLS.map((c) => grid[r.key][c.key])) : [];
+  const max = grid ? Math.max(...cells, 0) : Math.max(lt.size.large, lt.size.mid, lt.size.small, 0);
+  const noStyle = grid ? SIZE_ROWS.reduce((sum, r) => sum + grid[r.key].unclassified, 0) + lt.size.unclassified : 0;
   return (
     <Card>
       <CardHeader>
         <CardTitle>Equity style</CardTitle>
         <CardDescription>
-          Share of equity holdings{totalValue > 0 && lt.equityTotal > 0 ? ` (${pct.format(lt.equityTotal / totalValue)} of portfolio)` : ""}, by company size.
+          Share of equity holdings{totalValue > 0 && lt.equityTotal > 0 ? ` (${pct.format(lt.equityTotal / totalValue)} of portfolio)` : ""}, by company size
+          {grid ? " and style" : ""}.
         </CardDescription>
       </CardHeader>
       <CardContent className="flex flex-col gap-3">
         {lt.equityTotal > 0 ? (
-          <>
-            <div className="grid grid-cols-[3.25rem_1fr] gap-1">
-              {rows.map((r) => {
-                const shade = rampStep(r.value, max);
-                return (
-                  <div key={r.label} className="contents">
+          grid ? (
+            <>
+              <div className="grid grid-cols-[3.25rem_repeat(3,1fr)_3rem] gap-1">
+                {SIZE_ROWS.map((r) => (
+                  <div key={r.key} className="contents">
                     <span className="text-muted-foreground self-center text-xs">{r.label}</span>
-                    <div
-                      className="flex h-14 items-center justify-center rounded text-[13px] font-semibold tabular-nums"
-                      style={{ background: shade.bg, color: shade.fg }}
-                      title={`${r.label} cap: ${pct.format(r.value)} of equities`}
-                    >
-                      {pct.format(r.value)}
-                    </div>
+                    {STYLE_COLS.map((c) => {
+                      const v = grid[r.key][c.key];
+                      const shade = rampStep(v, max);
+                      return (
+                        <div
+                          key={c.key}
+                          className="flex aspect-[4/3] items-center justify-center rounded text-[13px] font-semibold tabular-nums"
+                          style={{ background: shade.bg, color: shade.fg }}
+                          title={`${r.label} ${c.label.toLowerCase()}: ${pct.format(v)} of equities`}
+                        >
+                          {v >= 0.0005 ? pct.format(v) : ""}
+                        </div>
+                      );
+                    })}
+                    <span className="text-muted-foreground self-center text-right text-xs tabular-nums">{pct.format(lt.size[r.key])}</span>
                   </div>
-                );
-              })}
-            </div>
-            <p className="text-muted-foreground text-xs">
-              Large is $10B and up, mid $2–10B, small under $2B.{lt.size.unclassified > 0.005 && ` ${pct.format(lt.size.unclassified)} has no size data.`} Value and
-              growth data isn&apos;t available from our data source yet.
-            </p>
-          </>
+                ))}
+                <span />
+                {STYLE_COLS.map((c) => (
+                  <span key={c.key} className="text-muted-foreground text-center text-xs">
+                    {c.label}
+                  </span>
+                ))}
+                <span />
+              </div>
+              <p className="text-muted-foreground text-xs">
+                Large is $10B and up, mid $2–10B, small under $2B. Style ranks each stock&apos;s valuation (earnings, book, sales and dividend
+                yields) against its growth (revenue and earnings), compared with the S&amp;P 500&apos;s stocks; funds count through their US
+                holdings.{noStyle > 0.005 && ` ${pct.format(noStyle)} has no style data (often non-US holdings).`}
+              </p>
+            </>
+          ) : (
+            <>
+              <div className="grid grid-cols-[3.25rem_1fr] gap-1">
+                {SIZE_ROWS.map((r) => {
+                  const v = lt.size[r.key];
+                  const shade = rampStep(v, max);
+                  return (
+                    <div key={r.key} className="contents">
+                      <span className="text-muted-foreground self-center text-xs">{r.label}</span>
+                      <div
+                        className="flex h-14 items-center justify-center rounded text-[13px] font-semibold tabular-nums"
+                        style={{ background: shade.bg, color: shade.fg }}
+                        title={`${r.label} cap: ${pct.format(v)} of equities`}
+                      >
+                        {pct.format(v)}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <p className="text-muted-foreground text-xs">
+                Large is $10B and up, mid $2–10B, small under $2B.{lt.size.unclassified > 0.005 && ` ${pct.format(lt.size.unclassified)} has no size data.`} Value
+                and growth columns appear once style data has loaded (it refreshes nightly).
+              </p>
+            </>
+          )
         ) : (
           <Empty />
         )}
