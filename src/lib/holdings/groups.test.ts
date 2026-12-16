@@ -63,3 +63,11 @@ describe("sumOrNull", () => {
   it("is null when every value is missing", () => expect(sumOrNull([null, null])).toBeNull());
   it("is null for no values", () => expect(sumOrNull([])).toBeNull());
 });
+
+describe("groupRows privacy mask", () => {
+  it("masks account labels by account type, not portfolio labels", () => {
+    const accounts = [{ id: "a", display_name: "Roth ...1234", portfolio_id: "p", account_type: "roth" }];
+    expect(groupRows([], accounts, "account", new Map())[0]).toMatchObject({ label: "Roth ...1234", mask: "Roth IRA account" });
+    expect(groupRows([], accounts, "portfolio", new Map([["p", "Safe"]]))[0].mask).toBeUndefined();
+  });
+});

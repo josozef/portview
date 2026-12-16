@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { addFlow } from "@/app/(app)/cash-flows/actions";
 import { FlowKindSelect, FlowRow } from "@/components/cash-flows/flow-row";
 import { EmptyState } from "@/components/empty-state";
+import { Private } from "@/components/privacy/private";
 import { CardsSkeleton } from "@/components/page-skeletons";
 import { PageHeader } from "@/components/page-header";
 import { SetupNotice } from "@/components/setup-notice";
@@ -13,6 +14,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Input } from "@/components/ui/input";
 import { addDays, etToday } from "@/lib/dates";
 import { loadAccounts } from "@/lib/data/queries";
+import { accountMask } from "@/lib/privacy/mode";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
 
@@ -23,6 +25,7 @@ async function CashFlows() {
   const accounts = await loadAccounts(supabase);
   if (!accounts.length) return <EmptyState />;
   const names = new Map(accounts.map((a) => [a.id, a.display_name]));
+  const masks = new Map(accounts.map((a) => [a.id, accountMask(a.account_type)]));
   await connection(); // request time, not prerender: the date below must be today's
   const today = etToday(new Date());
 
@@ -50,7 +53,7 @@ async function CashFlows() {
           {review?.length ? (
             <ul className="divide-y">
               {review.map((f) => (
-                <FlowRow key={f.id} flow={f} accountName={names.get(f.account_id) ?? ""} />
+                <FlowRow key={f.id} flow={f} accountName={names.get(f.account_id) ?? ""} accountMask={masks.get(f.account_id) ?? accountMask(null)} />
               ))}
             </ul>
           ) : (
@@ -68,7 +71,7 @@ async function CashFlows() {
           {recent?.length ? (
             <ul className="divide-y">
               {recent.map((f) => (
-                <FlowRow key={f.id} flow={f} accountName={names.get(f.account_id) ?? ""} />
+                <FlowRow key={f.id} flow={f} accountName={names.get(f.account_id) ?? ""} accountMask={masks.get(f.account_id) ?? accountMask(null)} />
               ))}
             </ul>
           ) : (
@@ -85,7 +88,9 @@ async function CashFlows() {
         <CardContent className="flex flex-col gap-3">
           {accounts.map((a) => (
             <form key={a.id} action={addFlow.bind(null, a.id)} className="flex flex-wrap items-center gap-2">
-              <span className="w-40 truncate text-sm">{a.display_name}</span>
+              <Private mask={accountMask(a.account_type)} className="w-40 truncate text-sm">
+                {a.display_name}
+              </Private>
               <Input name="flow_date" type="date" defaultValue={today} className="h-8 w-40" aria-label="Date" required />
               <Input name="amount" inputMode="decimal" placeholder="Amount" className="h-8 w-32" aria-label="Amount" required />
               <FlowKindSelect defaultValue="deposit" />

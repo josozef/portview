@@ -1,10 +1,12 @@
 import Link from "next/link";
 
-import { Instrument, type GroupHeader } from "@/components/holdings/holdings-table";
+import { GroupLabel, Instrument, privateMoney, type GroupHeader } from "@/components/holdings/holdings-table";
+import { Private } from "@/components/privacy/private";
 import { groupHeaderRow, stickyHeader, stickyHeaderContainer, stickyTable } from "@/components/holdings/sticky-header";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { DividendRow, DividendSort } from "@/lib/dividends/compute";
 import { sumOrNull } from "@/lib/holdings/groups";
+import { NUMBER_MASK } from "@/lib/privacy/mode";
 import { cn, formatCurrency } from "@/lib/utils";
 
 const units = new Intl.NumberFormat("en-US", { maximumFractionDigits: 4 });
@@ -58,12 +60,12 @@ export function DividendsTable({
           {showGroupHeaders && (
             <TableRow className={groupHeaderRow}>
               <TableCell colSpan={showAccount ? 2 : 1}>
-                {g.label}
+                <GroupLabel group={g} />
                 {g.detail && <span className="text-muted-foreground ml-2 text-xs font-normal tabular-nums">{g.detail}</span>}
               </TableCell>
               <TableCell colSpan={6} />
-              <TableCell className="text-muted-foreground text-right tabular-nums">{money(sumOrNull(g.rows.map((r) => r.estAnnualIncome)))}</TableCell>
-              <TableCell className="text-right tabular-nums">{formatCurrency(g.rows.reduce((s, r) => s + r.received12m, 0))}</TableCell>
+              <TableCell className="text-muted-foreground text-right tabular-nums">{privateMoney(sumOrNull(g.rows.map((r) => r.estAnnualIncome)))}</TableCell>
+              <TableCell className="text-right tabular-nums">{privateMoney(g.rows.reduce((s, r) => s + r.received12m, 0))}</TableCell>
             </TableRow>
           )}
           {g.rows.length ? (
@@ -72,15 +74,21 @@ export function DividendsTable({
                 <TableCell>
                   <Instrument row={r} />
                 </TableCell>
-                {showAccount && <TableCell className="text-muted-foreground">{r.accountName}</TableCell>}
-                <TableCell className="text-right tabular-nums">{units.format(r.units)}</TableCell>
+                {showAccount && (
+                  <TableCell className="text-muted-foreground">
+                    <Private mask={r.accountMask}>{r.accountName}</Private>
+                  </TableCell>
+                )}
+                <TableCell className="text-right tabular-nums">
+                  <Private mask={NUMBER_MASK}>{units.format(r.units)}</Private>
+                </TableCell>
                 <TableCell className="text-right tabular-nums">{money(r.price)}</TableCell>
                 <TableCell className="text-right tabular-nums">{money(r.annualPerShare)}</TableCell>
                 <TableCell className="text-muted-foreground">{r.frequency ?? "—"}</TableCell>
                 <TableCell className="text-right tabular-nums">{percent(r.yield)}</TableCell>
                 <TableCell className="text-right tabular-nums">{percent(r.yieldOnCost)}</TableCell>
-                <TableCell className="text-muted-foreground text-right tabular-nums">{money(r.estAnnualIncome)}</TableCell>
-                <TableCell className="text-right tabular-nums">{r.received12m ? formatCurrency(r.received12m) : "—"}</TableCell>
+                <TableCell className="text-muted-foreground text-right tabular-nums">{privateMoney(r.estAnnualIncome)}</TableCell>
+                <TableCell className="text-right tabular-nums">{r.received12m ? privateMoney(r.received12m) : "—"}</TableCell>
               </TableRow>
             ))
           ) : (

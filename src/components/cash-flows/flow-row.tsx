@@ -1,7 +1,9 @@
 import { confirmFlow, editFlow, ignoreFlow } from "@/app/(app)/cash-flows/actions";
+import { Private } from "@/components/privacy/private";
 import { Badge } from "@/components/ui/badge";
 import { SubmitButton } from "@/components/submit-button";
 import { Input } from "@/components/ui/input";
+import { NUMBER_MASK } from "@/lib/privacy/mode";
 import { cn, formatCurrency } from "@/lib/utils";
 import type { Tables } from "@/types/database";
 
@@ -27,24 +29,30 @@ export function FlowKindSelect({ defaultValue }: { defaultValue?: string }) {
   );
 }
 
-export function FlowRow({ flow, accountName }: { flow: Tables<"cash_flows">; accountName: string }) {
+/** `accountMask` replaces the account name in privacy mode. */
+export function FlowRow({ flow, accountName, accountMask }: { flow: Tables<"cash_flows">; accountName: string; accountMask: string }) {
   const amount = flow.amount === null ? null : Number(flow.amount);
   return (
     <li className="flex flex-col gap-3 py-4">
       <div className="flex flex-wrap items-center gap-2 text-sm">
         <span className="font-medium tabular-nums">{flow.flow_date}</span>
-        <span className="text-muted-foreground">{accountName}</span>
+        <Private mask={accountMask} className="text-muted-foreground">
+          {accountName}
+        </Private>
         <Badge variant="secondary">{FLOW_KIND_LABEL[flow.kind] ?? flow.kind}</Badge>
         {flow.status === "needs_review" && <Badge variant="destructive">Needs review</Badge>}
-        <span className="text-muted-foreground min-w-0 flex-1 truncate">{flow.description}</span>
+        {/* Broker descriptions often carry account numbers. */}
+        <Private mask={flow.description ? NUMBER_MASK : ""} className="text-muted-foreground min-w-0 flex-1 truncate">
+          {flow.description}
+        </Private>
         <span className={cn("font-medium tabular-nums", amount === null ? "text-loss" : amount >= 0 ? "text-gain" : "text-loss")}>
-          {amount === null ? "Needs a value" : formatCurrency(amount)}
+          {amount === null ? "Needs a value" : <Private>{formatCurrency(amount)}</Private>}
         </span>
       </div>
       <div className="flex flex-wrap items-center gap-2">
         <form action={editFlow.bind(null, flow.id)} className="flex flex-wrap items-center gap-2">
           <Input name="flow_date" type="date" defaultValue={flow.flow_date} className="h-8 w-40" aria-label="Date" />
-          <Input name="amount" inputMode="decimal" defaultValue={amount ?? ""} placeholder="Amount (+ in, − out)" className="h-8 w-40" aria-label="Amount" required />
+          <Input name="amount" inputMode="decimal" defaultValue={amount ?? ""} placeholder="Amount (+ in, − out)" className="private-input h-8 w-40" aria-label="Amount" required />
           <FlowKindSelect defaultValue={flow.kind} />
           <SubmitButton size="sm" variant="outline" pendingLabel="Saving…" doneLabel="Saved">
             Save

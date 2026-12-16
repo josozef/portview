@@ -3,12 +3,10 @@ import { Badge } from "@/components/ui/badge";
 import { SubmitButton } from "@/components/submit-button";
 import { Input } from "@/components/ui/input";
 import { UpdateValueForm } from "@/components/settings/update-value-form";
+import { ACCOUNT_TYPE_LABEL as TYPE_LABEL } from "@/lib/privacy/mode";
 import type { PortfolioLite } from "@/lib/portfolios/portfolios";
 import type { Tables } from "@/types/database";
 
-const TYPE_LABEL: Record<string, string> = {
-  brokerage: "Brokerage", ira: "IRA", roth: "Roth IRA", hsa: "HSA", futures: "Futures", other: "Other",
-};
 
 export function AccountsList({
   accounts,
@@ -26,7 +24,7 @@ export function AccountsList({
         <li key={a.id} className="py-3">
           <form action={updateAccount.bind(null, a.id)} className="flex flex-col gap-3 sm:flex-row sm:items-center">
             <div className="flex min-w-0 flex-1 flex-col gap-1">
-              <Input name="display_name" defaultValue={a.display_name} aria-label="Account name" className="h-8" />
+              <Input name="display_name" defaultValue={a.display_name} aria-label="Account name" className="private-input h-8" />
               <div className="text-muted-foreground flex flex-wrap items-center gap-2 text-xs">
                 {a.institution && <span>{a.institution}</span>}
                 <Badge variant="secondary">{TYPE_LABEL[a.account_type] ?? a.account_type}</Badge>

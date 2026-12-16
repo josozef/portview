@@ -1,9 +1,12 @@
+import { accountMask } from "@/lib/privacy/mode";
 import type { PositionKind, Tables } from "@/types/database";
 
 export type HoldingRow = {
   id: string;
   accountId: string;
   accountName: string;
+  /** Shown instead of the name in privacy mode. */
+  accountMask: string;
   symbol: string;
   description: string | null;
   kind: PositionKind;
@@ -17,7 +20,7 @@ export type HoldingRow = {
   option?: { underlying: string | null; type: "call" | "put" | null; strike: number | null; expiration: string | null; dte: number | null };
 };
 
-type AccountLite = Pick<Tables<"accounts">, "id" | "display_name" | "include_in_totals" | "archived_at">;
+type AccountLite = Pick<Tables<"accounts">, "id" | "display_name" | "include_in_totals" | "archived_at"> & { account_type?: string | null };
 
 const DAY_MS = 86_400_000;
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(to) - Date.parse(from)) / DAY_MS);
@@ -39,6 +42,7 @@ export function buildHoldingRows(
         id: p.id,
         accountId: p.account_id,
         accountName: visible.get(p.account_id)!.display_name,
+        accountMask: accountMask(visible.get(p.account_id)!.account_type),
         symbol: p.symbol,
         description: p.description,
         kind: p.kind,

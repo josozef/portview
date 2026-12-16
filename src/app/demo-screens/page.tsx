@@ -190,7 +190,7 @@ function CashFlowsScreen() {
           <CardContent>
             <ul className="divide-y">
               {demoFlowsNeedingReview.map((f) => (
-                <FlowRow key={f.id} flow={f} accountName={demoAccountNames.get(f.account_id) ?? ""} />
+                <FlowRow key={f.id} flow={f} accountName={demoAccountNames.get(f.account_id) ?? ""} accountMask="Account" />
               ))}
             </ul>
           </CardContent>
@@ -203,7 +203,7 @@ function CashFlowsScreen() {
           <CardContent>
             <ul className="divide-y">
               {demoRecentFlows.map((f) => (
-                <FlowRow key={f.id} flow={f} accountName={demoAccountNames.get(f.account_id) ?? ""} />
+                <FlowRow key={f.id} flow={f} accountName={demoAccountNames.get(f.account_id) ?? ""} accountMask="Account" />
               ))}
             </ul>
           </CardContent>

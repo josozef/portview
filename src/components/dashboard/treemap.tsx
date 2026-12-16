@@ -4,11 +4,14 @@ import { useState } from "react";
 
 import { rampStep } from "@/lib/charts/ramp";
 import { squarify } from "@/lib/charts/squarify";
+import { Private } from "@/components/privacy/private";
+import { usePrivacy } from "@/lib/privacy/use-privacy";
 import { cn } from "@/lib/utils";
 
 import { tileLines, useRenderedWidth } from "./use-rendered-width";
 
-export type TreemapDetail = { label: string; value: string; tone?: "gain" | "loss" };
+/** `private` rows (dollar amounts) are masked in privacy mode. */
+export type TreemapDetail = { label: string; value: string; tone?: "gain" | "loss"; private?: boolean };
 export type TreemapItem = {
   key: string;
   label: string;
@@ -16,6 +19,8 @@ export type TreemapItem = {
   primary: string;
   secondary?: string;
   title: string;
+  /** The title without dollar amounts, used in privacy mode. */
+  privateTitle?: string;
   /** Rows of the hover card. */
   details?: TreemapDetail[];
 };
@@ -29,6 +34,7 @@ const BOX_W = 800;
 export function Treemap({ items, height = 340 }: { items: TreemapItem[]; height?: number }) {
   const [ref, width] = useRenderedWidth<HTMLDivElement>();
   const [hover, setHover] = useState<string | null>(null);
+  const hidden = usePrivacy();
   const tiles = squarify(items, BOX_W, height);
   const max = Math.max(...items.map((i) => i.value), 0);
   const scale = width ? width / BOX_W : 0;
@@ -43,7 +49,7 @@ export function Treemap({ items, height = 340 }: { items: TreemapItem[]; height?
           <div
             key={t.key}
             tabIndex={0}
-            aria-label={t.title}
+            aria-label={hidden ? (t.privateTitle ?? t.title) : t.title}
             onPointerEnter={() => setHover(t.key)}
             onFocus={() => setHover(t.key)}
             onBlur={() => setHover(null)}
@@ -76,7 +82,9 @@ export function Treemap({ items, height = 340 }: { items: TreemapItem[]; height?
             {(active.details ?? [{ label: "Share", value: active.primary }]).map((d) => (
               <li key={d.label} className="contents">
                 <span className="text-muted-foreground">{d.label}</span>
-                <span className={cn("text-right tabular-nums", d.tone === "gain" && "text-gain", d.tone === "loss" && "text-loss")}>{d.value}</span>
+                <span className={cn("text-right tabular-nums", d.tone === "gain" && "text-gain", d.tone === "loss" && "text-loss")}>
+                  {d.private ? <Private>{d.value}</Private> : d.value}
+                </span>
               </li>
             ))}
           </ul>

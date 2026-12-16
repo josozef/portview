@@ -1,6 +1,7 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { PERIOD_LABEL, type Performance } from "@/lib/dashboard/performance";
 import { cn, formatCurrency } from "@/lib/utils";
+import { Private } from "@/components/privacy/private";
 
 import { benchShort, dateRange, pct1 } from "./perf-format";
 
@@ -28,8 +29,11 @@ export function ReturnHero({ perf }: { perf: Performance }) {
           </CardTitle>
           {perf.dollarGain !== null && (
             <p className="text-muted-foreground mt-1 text-sm tabular-nums">
-              {perf.dollarGain >= 0 ? "+" : "−"}
-              {formatCurrency(Math.abs(perf.dollarGain))} gain after deposits and withdrawals
+              <Private>
+                {perf.dollarGain >= 0 ? "+" : "−"}
+                {formatCurrency(Math.abs(perf.dollarGain))}
+              </Private>{" "}
+              gain after deposits and withdrawals
             </p>
           )}
           {perf.incomplete && (

@@ -1,6 +1,7 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import type { LookThrough } from "@/lib/lookthrough/compute";
 import { rampStep } from "@/lib/charts/ramp";
+import { Private } from "@/components/privacy/private";
 import { formatCurrency } from "@/lib/utils";
 
 import { Treemap } from "./treemap";
@@ -141,9 +142,10 @@ export function SectorExposureCard({ lt }: { lt: LookThrough }) {
                 primary: pct.format(s.pct),
                 secondary: s.vsBenchmark === null ? undefined : `${pts(s.vsBenchmark)} vs S&P`,
                 title: `${s.key}: ${pct.format(s.pct)} · ${formatCurrency(s.value)}${s.vsBenchmark === null ? "" : ` · ${pts(s.vsBenchmark)} vs S&P 500`}`,
+                privateTitle: `${s.key}: ${pct.format(s.pct)}${s.vsBenchmark === null ? "" : ` · ${pts(s.vsBenchmark)} vs S&P 500`}`,
                 details: [
                   { label: "Share of equities", value: pct.format(s.pct) },
-                  { label: "Value", value: formatCurrency(s.value) },
+                  { label: "Value", value: formatCurrency(s.value), private: true },
                   ...(s.vsBenchmark === null
                     ? []
                     : [{ label: "vs S&P 500", value: pts(s.vsBenchmark), tone: s.vsBenchmark > 0.0005 ? ("gain" as const) : s.vsBenchmark < -0.0005 ? ("loss" as const) : undefined }]),
@@ -178,9 +180,10 @@ export function RegionExposureCard({ lt }: { lt: LookThrough }) {
                 value: r.value,
                 primary: pct.format(r.pct),
                 title: `${r.key}: ${pct.format(r.pct)} · ${formatCurrency(r.value)}`,
+                privateTitle: `${r.key}: ${pct.format(r.pct)}`,
                 details: [
                   { label: "Share of equities", value: pct.format(r.pct) },
-                  { label: "Value", value: formatCurrency(r.value) },
+                  { label: "Value", value: formatCurrency(r.value), private: true },
                 ],
               }))}
             />
@@ -220,7 +223,9 @@ export function TopExposuresCard({ lt, totalValue }: { lt: LookThrough; totalVal
                     {t.name && <div className="text-muted-foreground text-xs">{t.name}</div>}
                   </td>
                   <td className="py-1.5 pl-3 text-right whitespace-nowrap tabular-nums">{pct.format(totalValue > 0 ? t.value / totalValue : 0)}</td>
-                  <td className="py-1.5 pl-3 text-right whitespace-nowrap tabular-nums">{formatCurrency(t.value)}</td>
+                  <td className="py-1.5 pl-3 text-right whitespace-nowrap tabular-nums">
+                    <Private>{formatCurrency(t.value)}</Private>
+                  </td>
                   <td className="text-muted-foreground py-1.5 pl-4">{t.via.map((v) => (v === "direct" ? "Direct" : v)).join(", ")}</td>
                 </tr>
               ))}

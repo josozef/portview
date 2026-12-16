@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 
 import { BrandWordmark } from "@/components/brand/brand-wordmark";
+import { PrivacyToggle } from "@/components/privacy/privacy-toggle";
 
 import { MainContainer } from "./main-container";
 import { TopNav } from "./top-nav";
@@ -22,7 +23,8 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         <div className="flex h-14 items-center gap-6 px-4 md:px-6">
           <Logo />
           <TopNav className="hidden flex-1 md:flex" />
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-2">
+            <PrivacyToggle />
             <Suspense fallback={<UserMenuFallback />}>
               <UserMenu />
             </Suspense>

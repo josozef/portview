@@ -5,6 +5,7 @@ import { Suspense } from "react";
 import { disconnect, linkBrokerage, syncNow } from "@/app/(app)/settings/actions";
 import { CardsSkeleton } from "@/components/page-skeletons";
 import { PageHeader } from "@/components/page-header";
+import { Private } from "@/components/privacy/private";
 import { AccountsList } from "@/components/settings/accounts-list";
 import { ManualAccountClassForm } from "@/components/settings/manual-account-class-form";
 import { ConnectionForm } from "@/components/settings/connection-form";
@@ -26,6 +27,7 @@ import { etToday, marketDate } from "@/lib/dates";
 import { loadLatestSnapshots, loadPortfolios } from "@/lib/data/queries";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
+import { accountMask } from "@/lib/privacy/mode";
 import { formatCurrency } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -175,9 +177,17 @@ async function SettingsContent({ searchParams }: { searchParams: Promise<Search>
             return (
               <section key={a.id} className="flex flex-col gap-3 border-b pb-6">
                 <div>
-                  <h3 className="font-medium">{a.display_name}</h3>
+                  <h3 className="font-medium">
+                    <Private mask={accountMask(a.account_type)}>{a.display_name}</Private>
+                  </h3>
                   <p className="text-muted-foreground text-sm tabular-nums">
-                    {latest ? `${formatCurrency(Number(latest.total_value))} as of ${latest.as_of_date}` : "No value yet"}
+                    {latest ? (
+                      <>
+                        <Private>{formatCurrency(Number(latest.total_value))}</Private> as of {latest.as_of_date}
+                      </>
+                    ) : (
+                      "No value yet"
+                    )}
                   </p>
                 </div>
                 <UpdateValueForm accountId={a.id} defaultDate={defaultDate} />
