@@ -1,9 +1,10 @@
 import { Sparkles } from "lucide-react";
 
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { InsightView } from "@/lib/insights/refresh";
 
+import { CollapsibleCard } from "./collapsible-card";
 import { asOfDate, awaitingUpdate } from "./format";
 import { InsightFooter } from "./insight-footer";
 import { PollWhilePending, RefreshInsightButton } from "./refresh-insight-button";
@@ -13,21 +14,20 @@ export function PortfolioReadCard({ view, portfolio }: { view: InsightView; port
   if (view.state === "off") return null;
   const c = view.content;
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="flex items-center gap-2">
+    <CollapsibleCard
+      storageKey="portsniper:portfolio-read:collapsed"
+      title={
+        <>
           <Sparkles className="text-primary size-4" aria-hidden />
           Portfolio read
-        </CardTitle>
-        <CardDescription>What these holdings say about the investor behind them, and how they compare.</CardDescription>
-        {view.state !== "empty" && (
-          <CardAction>
-            <RefreshInsightButton portfolio={portfolio} />
-          </CardAction>
-        )}
-      </CardHeader>
+        </>
+      }
+      description="What these holdings say about the investor behind them, and how they compare."
+      summary={c?.headline}
+      actions={view.state !== "empty" ? <RefreshInsightButton portfolio={portfolio} /> : undefined}
+      persistent={<PollWhilePending active={awaitingUpdate(view)} />}
+    >
       <CardContent className="flex flex-col gap-4">
-        <PollWhilePending active={awaitingUpdate(view)} />
         {view.state === "empty" && <p className="text-muted-foreground text-sm">Add holdings to get a portfolio read.</p>}
         {!c && view.state === "pending" && (
           <div className="flex flex-col gap-2" aria-busy>
@@ -75,6 +75,6 @@ export function PortfolioReadCard({ view, portfolio }: { view: InsightView; port
           </>
         )}
       </CardContent>
-    </Card>
+    </CollapsibleCard>
   );
 }
