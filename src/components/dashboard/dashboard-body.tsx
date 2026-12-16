@@ -17,6 +17,7 @@ import type { InsightView } from "@/lib/insights/refresh";
 import type { LookThrough } from "@/lib/lookthrough/compute";
 import { CLASS_LABEL, type ClassKey } from "@/lib/allocation/taxonomy";
 import { cn, formatCurrency, formatPercent } from "@/lib/utils";
+import { Private } from "@/components/privacy/private";
 
 const asOf = (d: string) =>
   new Date(`${d}T12:00:00Z`).toLocaleDateString("en-US", {
@@ -73,12 +74,14 @@ export function PerformanceSection({ perf, latest, totalValue, insight }: Sectio
           <CardHeader>
             <CardTitle>Value over time</CardTitle>
             <div className="flex flex-wrap items-baseline gap-x-2">
-              <span className="text-2xl font-semibold tabular-nums">{formatCurrency(totalValue)}</span>
+              <Private className="text-2xl font-semibold tabular-nums">{formatCurrency(totalValue)}</Private>
               {latest && <span className="text-muted-foreground text-xs">as of {asOf(latest.date)}</span>}
               {latest && latest.change !== 0 && (
                 <span className={cn("text-xs tabular-nums", latest.change > 0 ? "text-gain" : "text-loss")}>
-                  {latest.change > 0 ? "+" : "−"}
-                  {formatCurrency(Math.abs(latest.change))}
+                  <Private>
+                    {latest.change > 0 ? "+" : "−"}
+                    {formatCurrency(Math.abs(latest.change))}
+                  </Private>
                   {latest.changePct !== null && ` (${formatPercent(latest.changePct)})`} on the day
                 </span>
               )}
@@ -123,7 +126,7 @@ export function ExposureSection({
           <CardHeader>
             <CardTitle>Asset allocation</CardTitle>
             <CardDescription>
-              What your holdings move with, as a share of total value ({formatCurrency(totalValue)}). Hover over a tile to see its holdings.
+              What your holdings move with, as a share of total value (<Private>{formatCurrency(totalValue)}</Private>). Hover over a tile to see its holdings.
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-4">

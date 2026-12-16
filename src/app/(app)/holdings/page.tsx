@@ -7,6 +7,7 @@ import { EmptyState } from "@/components/empty-state";
 import { DividendSummary } from "@/components/holdings/dividend-summary";
 import { DividendsTable } from "@/components/holdings/dividends-table";
 import { HoldingsTable, type GroupHeader } from "@/components/holdings/holdings-table";
+import { Private } from "@/components/privacy/private";
 import { HoldingsSkeleton } from "@/components/page-skeletons";
 import { PageHeader } from "@/components/page-header";
 import { SetupNotice } from "@/components/setup-notice";
@@ -20,6 +21,7 @@ import { groupRows, parseGroupBy, parseView, type GroupBy, type HoldingsView } f
 import { buildHoldingRows } from "@/lib/holdings/rows";
 import { isSupabaseConfigured } from "@/lib/supabase/env";
 import { createClient } from "@/lib/supabase/server";
+import { accountMask } from "@/lib/privacy/mode";
 import { formatCurrency } from "@/lib/utils";
 
 export const metadata: Metadata = { title: "Holdings" };
@@ -82,16 +84,22 @@ async function Holdings({ searchParams }: { searchParams: Promise<Search> }) {
   const asOf = scoped.map((a) => latest.get(a.id)?.as_of_date).filter((d): d is string => !!d).sort().at(-1);
   const valueOf = (ids: string[]) => ids.reduce((s, id) => s + Number(latest.get(id)?.total_value ?? 0), 0);
   const shownTotal = state.account ? valueOf([state.account]) : total;
-  const detailFor = (accountIds: string[]): string | null => {
+  const detailFor = (accountIds: string[]): React.ReactNode => {
     if (state.group === "none") return null;
     if (state.group === "account") {
       const snap = latest.get(accountIds[0]);
-      return snap ? `${formatCurrency(Number(snap.total_value))} · cash ${formatCurrency(Number(snap.cash_value ?? 0))}` : "No value yet";
+      return snap ? (
+        <>
+          <Private>{formatCurrency(Number(snap.total_value))}</Private> · cash <Private>{formatCurrency(Number(snap.cash_value ?? 0))}</Private>
+        </>
+      ) : (
+        "No value yet"
+      );
     }
-    return formatCurrency(valueOf(accountIds));
+    return <Private>{formatCurrency(valueOf(accountIds))}</Private>;
   };
   const toHeaders = <R extends { accountId: string; marketValue: number | null }>(list: R[]): GroupHeader<R>[] =>
-    groupRows(list, scoped, state.group, portfolioNames).map((g) => ({ key: g.key, label: g.label, detail: detailFor(g.accountIds), rows: g.rows }));
+    groupRows(list, scoped, state.group, portfolioNames).map((g) => ({ key: g.key, label: g.label, mask: g.mask, detail: detailFor(g.accountIds), rows: g.rows }));
 
   let body: React.ReactNode;
   if (state.view === "dividends") {
@@ -134,7 +142,7 @@ async function Holdings({ searchParams }: { searchParams: Promise<Search> }) {
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <p className="text-sm tabular-nums">
-          <span className="font-medium">{formatCurrency(shownTotal)}</span>
+          <Private className="font-medium">{formatCurrency(shownTotal)}</Private>
           {asOf && <span className="text-muted-foreground"> · as of {asOf}</span>}
         </p>
         <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
@@ -146,7 +154,11 @@ async function Holdings({ searchParams }: { searchParams: Promise<Search> }) {
               { value: ALL_ACCOUNTS, label: "All accounts", href: hrefWith(state, { account: undefined }) },
               ...[...visible]
                 .sort((a, b) => a.display_name.localeCompare(b.display_name))
-                .map((a) => ({ value: a.id, label: a.display_name, href: hrefWith(state, { account: a.id }) })),
+                .map((a) => ({
+                  value: a.id,
+                  label: <Private mask={accountMask(a.account_type)}>{a.display_name}</Private>,
+                  href: hrefWith(state, { account: a.id }),
+                })),
             ]}
           />
           <UrlSelect

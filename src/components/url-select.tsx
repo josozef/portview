@@ -6,7 +6,7 @@ import { useTransition } from "react";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "@/lib/utils";
 
-export type UrlSelectOption = { value: string; label: string; href: string };
+export type UrlSelectOption = { value: string; label: React.ReactNode; href: string };
 
 /** A labeled select whose state lives in the URL: picking an option navigates to its href. */
 export function UrlSelect({

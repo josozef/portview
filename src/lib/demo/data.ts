@@ -145,6 +145,7 @@ function buildRows(): HoldingRow[] {
       id: `demo-${i}`,
       accountId: account.id,
       accountName: account.name,
+      accountMask: "Account",
       symbol: s.symbol,
       description: s.description,
       kind: s.kind,

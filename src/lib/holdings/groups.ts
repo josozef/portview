@@ -1,3 +1,5 @@
+import { accountMask } from "@/lib/privacy/mode";
+
 export type GroupBy = "none" | "account" | "portfolio";
 export const UNASSIGNED = "Unassigned";
 
@@ -7,8 +9,9 @@ export function parseGroupBy(v: string | undefined): GroupBy {
   return "account";
 }
 
-export type GroupAccount = { id: string; display_name: string; portfolio_id: string | null };
-export type RowGroup<R> = { key: string; label: string; accountIds: string[]; rows: R[] };
+export type GroupAccount = { id: string; display_name: string; portfolio_id: string | null; account_type?: string | null };
+/** `mask` is set when the label is an account name, which privacy mode hides. */
+export type RowGroup<R> = { key: string; label: string; mask?: string; accountIds: string[]; rows: R[] };
 
 type Groupable = { accountId: string; marketValue: number | null };
 
@@ -31,7 +34,7 @@ export function groupRows<R extends Groupable>(
     const portfolio = a.portfolio_id && portfolioNames.has(a.portfolio_id) ? a.portfolio_id : null;
     const key = by === "account" ? a.id : (portfolio ?? UNASSIGNED);
     const label = by === "account" ? a.display_name : portfolio ? portfolioNames.get(portfolio)! : UNASSIGNED;
-    const g = groups.get(key) ?? { key, label, accountIds: [], rows: [] };
+    const g = groups.get(key) ?? { key, label, ...(by === "account" && { mask: accountMask(a.account_type) }), accountIds: [], rows: [] };
     g.accountIds.push(a.id);
     groups.set(key, g);
   }

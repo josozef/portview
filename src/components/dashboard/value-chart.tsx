@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 
 import { benchShort, pct1 } from "@/components/dashboard/perf-format";
 import { formatCurrency } from "@/lib/utils";
+import { Private } from "@/components/privacy/private";
 
 export type ChartPoint = { date: string; value: number; portfolio: number; benches: Record<string, number | null>; estimated: boolean };
 
@@ -105,7 +106,9 @@ export function ValueChart({ points, benchmarks }: { points: ChartPoint[]; bench
       <div className="relative mr-12 ml-14 h-60">
         {geo.ticks.map((t) => (
           <div key={t} className="absolute inset-x-0 border-t border-border/60" style={{ top: `${(geo.y(t) / H) * 100}%` }}>
-            <span className="text-muted-foreground absolute -left-14 w-12 -translate-y-1/2 text-right text-xs tabular-nums">{compact(t)}</span>
+            <span className="text-muted-foreground absolute -left-14 w-12 -translate-y-1/2 text-right text-xs tabular-nums">
+              <Private mask="$•••">{compact(t)}</Private>
+            </span>
           </div>
         ))}
         {geo.pctTicks.map(({ t, top }) => (
@@ -158,7 +161,7 @@ export function ValueChart({ points, benchmarks }: { points: ChartPoint[]; bench
               <div className="flex justify-between gap-4">
                 <span>Portfolio</span>
                 <span className="font-medium tabular-nums">
-                  {formatCurrency(active.value)} · {pct1(active.portfolio, true)}
+                  <Private>{formatCurrency(active.value)}</Private> · {pct1(active.portfolio, true)}
                 </span>
               </div>
               {shown.map((id) =>

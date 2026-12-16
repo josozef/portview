@@ -7,6 +7,9 @@ import { treemapSlices, type ExposureSlice, type ExposureSummary } from "@/lib/a
 import { CLASS_LABEL, classLabel } from "@/lib/allocation/taxonomy";
 import { rampStep } from "@/lib/charts/ramp";
 import { squarify } from "@/lib/charts/squarify";
+import { Private } from "@/components/privacy/private";
+import { MONEY_MASK } from "@/lib/privacy/mode";
+import { usePrivacy } from "@/lib/privacy/use-privacy";
 import { cn, formatCurrency } from "@/lib/utils";
 
 import { tileLines, useRenderedWidth } from "./use-rendered-width";
@@ -26,6 +29,7 @@ const BOX_H = 340;
 export function AllocationTreemap({ exposure }: { exposure: ExposureSummary }) {
   const [hover, setHover] = useState<string | null>(null);
   const [boxRef, width] = useRenderedWidth<HTMLDivElement>();
+  const hidden = usePrivacy();
   const { tiles: slices, negativeCash } = treemapSlices(exposure);
   if (!slices.length && !exposure.short.length && !negativeCash) return <p className="text-muted-foreground text-sm">No positions yet.</p>;
 
@@ -44,7 +48,7 @@ export function AllocationTreemap({ exposure }: { exposure: ExposureSummary }) {
         <div ref={boxRef} className="relative w-full" style={{ aspectRatio: `${BOX_W} / ${BOX_H}` }} onPointerLeave={() => setHover(null)}>
           {tiles.map((t) => {
             const label = classLabel(t.slice.assetClass, t.slice.subClass);
-            const title = `${t.slice.subClass ? `${CLASS_LABEL[t.slice.assetClass]} · ` : ""}${label}: ${pct.format(t.slice.pct)} · ${formatCurrency(t.slice.value)}`;
+            const title = `${t.slice.subClass ? `${CLASS_LABEL[t.slice.assetClass]} · ` : ""}${label}: ${pct.format(t.slice.pct)} · ${hidden ? MONEY_MASK : formatCurrency(t.slice.value)}`;
             const scale = width / BOX_W;
             const lines = width ? tileLines((t.w / 100) * BOX_W * scale, (t.h / 100) * BOX_H * scale) : 0;
             const shade = rampStep(t.slice.value, maxValue);
@@ -68,7 +72,9 @@ export function AllocationTreemap({ exposure }: { exposure: ExposureSummary }) {
                 >
                   {lines >= 1 && <span className="w-full truncate font-semibold">{label}</span>}
                   {lines >= 2 && <span className="tabular-nums">{pct.format(t.slice.pct)}</span>}
-                  {lines >= 3 && <span className="text-[11px] tabular-nums opacity-90">{formatCurrency(t.slice.value)}</span>}
+                  {lines >= 3 && <span className="text-[11px] tabular-nums opacity-90">
+                      <Private>{formatCurrency(t.slice.value)}</Private>
+                    </span>}
                 </span>
               </div>
             );
@@ -96,7 +102,7 @@ export function AllocationTreemap({ exposure }: { exposure: ExposureSummary }) {
               <li key={`${s.assetClass}:${s.subClass ?? ""}`} className="contents" title={s.items.map((i) => i.symbol).join(", ")}>
                 <span>{s.subClass ? `${CLASS_LABEL[s.assetClass]} · ${classLabel(s.assetClass, s.subClass)}` : CLASS_LABEL[s.assetClass]}</span>
                 <span className="text-loss text-right tabular-nums">
-                  {pct.format(s.pct)} · {formatCurrency(s.value)}
+                  {pct.format(s.pct)} · <Private>{formatCurrency(s.value)}</Private>
                 </span>
               </li>
             ))}
@@ -104,7 +110,7 @@ export function AllocationTreemap({ exposure }: { exposure: ExposureSummary }) {
               <li className="contents">
                 <span>Margin (negative cash)</span>
                 <span className="text-loss text-right tabular-nums">
-                  {pct.format(negativeCash.pct)} · {formatCurrency(negativeCash.value)}
+                  {pct.format(negativeCash.pct)} · <Private>{formatCurrency(negativeCash.value)}</Private>
                 </span>
               </li>
             )}
@@ -150,7 +156,7 @@ function HoverCard({ tile, totalValue }: { tile: { x: number; y: number; w: numb
         {classLabel(slice.assetClass, slice.subClass)}
       </p>
       <p className="text-muted-foreground mb-2 tabular-nums">
-        {pct.format(slice.pct)} · {formatCurrency(slice.value)}
+        {pct.format(slice.pct)} · <Private>{formatCurrency(slice.value)}</Private>
       </p>
       {holdings.length > 0 && (
         <ul className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1 border-t pt-2">
@@ -159,7 +165,10 @@ function HoverCard({ tile, totalValue }: { tile: { x: number; y: number; w: numb
               <span className="truncate">{it.symbol}</span>
               <span className="text-right tabular-nums">
                 {pct.format(totalValue > 0 ? it.value / totalValue : 0)}
-                <span className="text-muted-foreground"> · {formatCurrency(it.value)}</span>
+                <span className="text-muted-foreground">
+                  {" "}
+                  · <Private>{formatCurrency(it.value)}</Private>
+                </span>
               </span>
             </li>
           ))}

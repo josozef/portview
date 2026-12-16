@@ -145,3 +145,16 @@
     @apply bg-background text-foreground;
   }
 }
+
+/* Privacy mode (src/lib/privacy/mode.ts): <Private> values show their fixed mask instead. */
+[data-privacy] .private-value {
+  display: none;
+}
+[data-privacy] .private::after {
+  content: attr(data-mask);
+  letter-spacing: 0.05em;
+}
+/* Inputs: hide the text entirely (discs would still show how many digits). */
+[data-privacy] input.private-input {
+  color: transparent;
+}
